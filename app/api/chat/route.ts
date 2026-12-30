@@ -152,8 +152,8 @@ export async function POST(req: Request) {
           const clash = 'clashes' in output ? output.clashes : []
           const said =
             quick.tool === 'add_tasks'
-              ? [`Xong, Kim đã ghi ${n} việc.`, ...clash.map((c) => `Để ý nhé: ${c}.`)].join(' ')
-              : n ? 'Việc đến hạn và việc quan trọng Kim xếp lên trước.' : 'Danh sách đang trống. Bạn rảnh thật, hay là chưa kể cho Kim?'
+              ? [`Xong rồi, mình đã ghi ${n} việc cho bạn.`, ...clash.map((c) => `Bạn để ý giúp mình nhé: ${c}.`)].join(' ')
+              : n ? 'Mình xếp các việc đến hạn và việc quan trọng lên trước nhé.' : 'Hiện bạn chưa có việc nào. Có gì cần nhớ, bạn cứ kể mình nghe nhé.'
           writer.write({ type: 'text-start', id: 't' })
           writer.write({ type: 'text-delta', id: 't', delta: said })
           writer.write({ type: 'text-end', id: 't' })

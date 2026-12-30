@@ -88,7 +88,7 @@ it('says plainly when the free quota is gone, and keeps the message', async () =
 it('falls back once when busy, then lets you try again', async () => {
   const p = await app.page()
   await say(p, 'Đang đông quá không')
-  await p.waitForSelector('text=đang bận', { timeout: 15_000 })
+  await p.waitForSelector('text=chúng đang bận', { timeout: 15_000 })
   await p.waitForSelector('text=Dịch vụ báo: 429 Provider returned error')
   expect((await app.seen()).length).toBe(3)
   await p.click('text=Sửa tin nhắn')

@@ -54,9 +54,9 @@ export function Today() {
       {late.length > 0 && <section><h2 className="late">Quá hạn</h2>{list(late, true)}</section>}
       {on.length > 0 ? list(on) : loaded && late.length === 0 && (
         finished.some((t) => t.date === at) ? (
-          <Empty pose="crown" title={at === today ? 'Xong hết việc hôm nay' : 'Ngày này xong hết rồi'}>Kim công nhận bạn giỏi.</Empty>
+          <Empty pose="crown" title={at === today ? 'Xong hết việc hôm nay' : 'Ngày này xong hết rồi'}>Bạn làm tốt lắm.</Empty>
         ) : (
-          <Empty pose={at !== today ? 'blanket' : [0, 6].includes(new Date(today).getUTCDay()) ? 'shades' : 'belly'} title={at === today ? 'Hôm nay trống trơn' : 'Ngày này chưa có gì'}>{at === today ? 'Kim nghỉ ngơi đây. Có gì thì ghi ở trên.' : 'Ghi ở trên, hoặc nhờ Kim xếp lịch.'}</Empty>
+          <Empty pose={at !== today ? 'blanket' : [0, 6].includes(new Date(today).getUTCDay()) ? 'shades' : 'belly'} title={at === today ? 'Hôm nay trống trơn' : 'Ngày này chưa có gì'}>{at === today ? 'Bạn nghỉ ngơi nhé. Có việc gì thì ghi ở trên.' : 'Bạn ghi ở trên, hoặc nhờ Kim xếp lịch nhé.'}</Empty>
         )
       )}
       {loose.length > 0 && <section><h2>Chưa có ngày</h2>{list(loose)}</section>}

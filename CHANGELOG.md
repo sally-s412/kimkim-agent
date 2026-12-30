@@ -2,6 +2,7 @@
 
 ## 4.1.1 (30/12/2026)
 
+- Kim nói lại đúng giọng gốc: thân thiện, xưng mình, nhẹ nhàng khi chưa làm được, không cộc hay kiêu. Các câu có sẵn trong app cũng đổi theo.
 - Khi mô hình hỏng giữa luồng hoặc trả về rỗng, Kim chuyển sang mô hình miễn phí khác và thử lại mô hình đầu thêm một lần.
 - Báo đúng lý do (đông, chính sách riêng tư, bị từ chối) kèm nguyên văn từ dịch vụ, thay vì luôn nói "đang đông".
 - Khung chat không còn bị đẩy lên khi mở từ màn hình chính iPhone.

@@ -292,7 +292,7 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
         <div className="dock-in">
           {empty && !temporary && (connect ? (
             <div className="connect">
-              <h2>Bật Kim lên, một lần thôi</h2>
+              <h2>Kết nối một lần để bắt đầu</h2>
               <p>Kim cần một tài khoản OpenRouter miễn phí để suy nghĩ. Không cần thẻ, và mọi thiết bị của bạn dùng chung.</p>
               <ConnectButton />
             </div>

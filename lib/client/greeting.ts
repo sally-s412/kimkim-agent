@@ -16,16 +16,16 @@ export function greeting(ws: Workspace, now = Date.now()): { title: string; line
   const late = open.filter((t) => t.date && t.date < today)
   const soon = due.filter((t) => t.time && minutesOf(t.time) >= minutesOf(clock(now))).sort((a, b) => a.time.localeCompare(b.time))[0]
   const clash = clashes(open.filter((t) => t.date === today))[0]
-  if (waiting.length) return { title, line: waiting.length === 1 ? 'Có một việc Kim đang chờ bạn gật đầu.' : `Có ${waiting.length} việc Kim đang chờ bạn gật đầu.` }
-  if (clash) return { title, line: `Để ý nhé: “${clash[0].title}” và “${clash[1].title}” đang trùng giờ.` }
+  if (waiting.length) return { title, line: waiting.length === 1 ? 'Có một việc đang chờ bạn duyệt, bạn xem giúp mình nhé.' : `Có ${waiting.length} việc đang chờ bạn duyệt, bạn xem giúp mình nhé.` }
+  if (clash) return { title, line: `“${clash[0].title}” và “${clash[1].title}” đang trùng giờ, mình dời giúp bạn nhé?` }
   if (soon) return { title, line: `Việc kế tiếp là “${soon.title}” lúc ${soon.time}.` }
-  if (late.length) return { title, line: late.length === 1 ? `“${late[0].title}” quá hạn rồi đấy. Kim chỉ nhắc thôi.` : `${late.length} việc quá hạn rồi đấy. Kim chỉ nhắc thôi.` }
-  if (due.length) return { title, line: due.length === 1 ? `Hôm nay chỉ có “${due[0].title}”.` : `Hôm nay có ${due.length} việc. Bắt đầu với “${due[0].title}” nhé.` }
+  if (late.length) return { title, line: late.length === 1 ? `“${late[0].title}” đã quá hạn, mình cùng xem lại nhé.` : `Có ${late.length} việc quá hạn, mình cùng xem lại nhé.` }
+  if (due.length) return { title, line: due.length === 1 ? `Hôm nay bạn chỉ có “${due[0].title}” thôi.` : `Hôm nay bạn có ${due.length} việc. Mình bắt đầu với “${due[0].title}” nhé.` }
   const next = open.filter((t) => t.date > today && t.date <= addDays(today, 3)).sort((a, b) => a.date.localeCompare(b.date))[0]
-  if (next) return { title, line: `Hôm nay thảnh thơi. ${shortDate(next.date, today)} có “${next.title}”.` }
+  if (next) return { title, line: `Hôm nay bạn thảnh thơi. ${shortDate(next.date, today)} có “${next.title}”.` }
   return {
     title,
-    line: part === 'night' ? 'Kim đang ngủ, nhưng gọi là dậy.' : ws.chats.length ? 'Hôm nay chưa có việc gì. Kim canh cho rồi.' : 'Mình là Kim. Cứ nói chuyện như nhắn tin, việc còn lại để Kim lo.',
+    line: part === 'night' ? 'Muộn rồi, bạn nhớ nghỉ sớm nhé.' : ws.chats.length ? 'Hôm nay mình bắt đầu từ đâu nhỉ?' : 'Mình là Kim. Kể mình nghe hôm nay của bạn nhé.',
   }
 }
 export function hints(ws: Workspace, now = Date.now()): Hint[] {

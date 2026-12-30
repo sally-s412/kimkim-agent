@@ -6,6 +6,7 @@ import { emptyWorkspace, type Memory, type Task } from '@/lib/shared/types'
 import { calendarFile } from '@/lib/client/calendar'
 import { quickCommand } from '@/lib/server/quick'
 import { choose, isFree, levels, thinking } from '@/lib/server/free-models'
+import { instructions } from '@/lib/server/tools'
 import { fromLegacy, legacyMessages } from '@/lib/server/workspace'
 
 const now = Date.parse('2026-12-30T03:00:00Z') // 10:00 in Vietnam
@@ -132,5 +133,17 @@ describe('thinking levels', () => {
     expect(thinking(m({ mandatory: false }), 'high')).toEqual({ enabled: true })
     expect(levels(m({ mandatory: true }))).toEqual([])
     expect(levels(m(null))).toEqual([])
+  })
+})
+
+describe("Kim's voice", () => {
+  const said = instructions('personal', [], true, false, { off: [], style: 'natural' })
+  it('is the warm friend San San wrote, and never haughty', () => {
+    expect(said).toContain('Luôn xưng "mình"')
+    expect(said).toContain('nhẹ nhàng')
+    expect(said).not.toMatch(/hơi kiêu|liếc xéo/)
+  })
+  it('does not send people to a Gmail switch that does not exist', () => {
+    expect(said).toContain('trong cài đặt chưa có chỗ nào để bật')
   })
 })
