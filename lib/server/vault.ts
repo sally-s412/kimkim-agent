@@ -2,6 +2,7 @@ import 'server-only'
 import { hkdfSync } from 'node:crypto'
 import { EncryptJWT, jwtDecrypt } from 'jose'
 
+export const hasSecret = () => !process.env.VERCEL || !!(process.env.KIM_SECRET || process.env.BLOB_READ_WRITE_TOKEN)
 /** One master secret, one derived key per purpose. */
 function key(purpose: string) {
   const master = process.env.KIM_SECRET || process.env.BLOB_READ_WRITE_TOKEN

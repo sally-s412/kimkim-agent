@@ -40,7 +40,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function useAppState() {
   const [session, setSession] = useState<Session>('checking')
-  const [gate, setGate] = useState({ ready: true, passkey: false, storage: true })
+  const [gate, setGate] = useState<{ ready: boolean; passkey: boolean; need?: string; place?: string }>({ ready: true, passkey: false })
   const [space, setSpaceState] = useState<Space>('personal')
   const [spaces, setSpaces] = useState<Partial<Record<Space, Workspace>>>({})
   const [stale, setStale] = useState(false)
@@ -158,9 +158,9 @@ function useAppState() {
   useEffect(() => {
     const saved = localStorage.getItem('kim-space')
     if (saved === 'work') setSpaceState('work')
-    api<{ signedIn: boolean; ready: boolean; passkey: boolean; storage?: boolean }>('/api/auth/login')
+    api<{ signedIn: boolean; ready: boolean; passkey: boolean; need?: string; place?: string }>('/api/auth/login')
       .then((s) => {
-        setGate({ ready: s.ready, passkey: s.passkey, storage: s.storage !== false })
+        setGate(s)
         setSession(s.signedIn ? 'in' : 'out')
       })
       .catch(() => {

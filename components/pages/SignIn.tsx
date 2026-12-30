@@ -7,6 +7,14 @@ import { OWNER } from '@/lib/client/greeting'
 import { clock, partOfDay } from '@/lib/shared/dates'
 import { Kim, type KimHandle, type Mood } from '../kim/Kim'
 
+const NEED: Record<string, string> = {
+  passcode: 'Bản này chưa nhận được KIM_PASSCODE. Trên Vercel, thêm biến đó cho {place} rồi triển khai lại.',
+  short: 'KIM_PASSCODE đang ngắn quá. Đổi thành ít nhất 8 ký tự trên Vercel rồi triển khai lại.',
+  secret: 'Bản này chưa nhận được KIM_SECRET. Trên Vercel, thêm biến đó cho {place} rồi triển khai lại.',
+  storage: 'Kho dữ liệu chưa nối với {place}. Trên Vercel, mở Storage, chọn Blob và bật {place} rồi triển khai lại.',
+  'storage-error': 'Kho dữ liệu đã nối nhưng chưa đọc được. Thử tải lại trang sau ít phút.',
+}
+
 export function SignIn() {
   const { gate, signIn } = useApp()
   const [code, setCode] = useState('')
@@ -26,7 +34,7 @@ export function SignIn() {
     const body = await r?.json().catch(() => null)
     setMood('skeptical')
     setCode('')
-    setSaid(!r ? 'Không có mạng. Thử lại nhé.' : body?.error === 'locked' ? `Sai nhiều lần quá. Đợi tới ${clock(body.until)} rồi thử lại.` : 'Mật mã chưa đúng. Kim đang nhìn đấy.')
+    setSaid(!r ? 'Không có mạng. Thử lại nhé.' : body?.error === 'locked' ? `Sai nhiều lần quá. Đợi tới ${clock(body.until)} rồi thử lại.` : r.status === 401 ? 'Mật mã chưa đúng. Kim đang nhìn đấy.' : 'Máy chủ gặp trục trặc, không phải do mật mã. Tải lại trang rồi thử nhé.')
   }
   const face = async () => {
     try {
@@ -41,7 +49,7 @@ export function SignIn() {
     <main className="signin studio" data-part={part}>
       <div className="hello">
         <h1>{gate.ready ? `${OWNER} phải không?` : 'Còn một bước nữa'}</h1>
-        <p role="status">{said || (gate.ready ? 'Mở cửa là Kim ra ngay.' : gate.storage ? 'Đặt biến KIM_PASSCODE (ít nhất 8 ký tự) trong cài đặt dự án trên Vercel rồi triển khai lại. Chỉ làm một lần.' : 'Kho dữ liệu chưa được nối với dự án trên Vercel.')}</p>
+        <p role="status">{said || (gate.ready ? 'Mở cửa là Kim ra ngay.' : (NEED[gate.need ?? ''] ?? 'Máy chủ chưa trả lời. Thử tải lại trang.').replaceAll('{place}', gate.place ?? 'Production'))}</p>
       </div>
       <button className="stage-kim" onClick={() => kim.current?.react()} aria-label="Chạm vào Kim"><Kim ref={kim} mood={mood} follow /></button>
       {gate.ready && (

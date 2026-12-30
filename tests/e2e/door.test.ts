@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { PASS, start, type App } from './harness'
@@ -7,6 +8,27 @@ let app: App
 beforeAll(async () => { app = await start(4100) })
 afterAll(() => app.stop())
 
+it('names the setting that is missing instead of blaming the passcode', async () => {
+  const cases = [['passcode', { VERCEL: '1', VERCEL_ENV: 'preview' }], ['short', { KIM_PASSCODE: 'ngan' }], ['storage', { VERCEL: '1', VERCEL_ENV: 'preview', KIM_PASSCODE: PASS }]] as const
+  await Promise.all(cases.map(async ([need, env], i) => {
+    const port = 4150 + i
+    const clean: Record<string, string | undefined> = { ...process.env, KIM_PASSCODE: '', KIM_SECRET: '', BLOB_READ_WRITE_TOKEN: '', BLOB_STORE_ID: '', ...env }
+    const kid = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: clean as NodeJS.ProcessEnv, stdio: 'ignore' })
+    try {
+      let r: Response | null = null
+      for (let n = 0; n < 60 && !r; n++) { r = await fetch(`http://localhost:${port}/api/auth/login`).catch(() => null); if (!r) await new Promise((ok) => setTimeout(ok, 150)) }
+      expect(await r!.json()).toMatchObject({ signedIn: false, ready: false, need })
+    } finally { kid.kill() }
+  }))
+  const p = await app.page({ guest: true })
+  await p.route('**/api/auth/login', (r) => r.request().method() === 'POST' ? r.fulfill({ status: 500, body: '' }) : r.continue())
+  await p.fill('input[type=password]', PASS)
+  await p.click('[aria-label="Mở cửa"]')
+  await p.waitForSelector('text=không phải do mật mã')
+  await p.route('**/api/auth/login', (r) => r.fulfill({ json: { signedIn: false, ready: false, passkey: false, need: 'passcode', place: 'Preview' } }))
+  await p.reload()
+  await p.waitForSelector('text=thêm biến đó cho Preview')
+})
 it('gives nothing to a visitor who is not signed in', async () => {
   const doors: [string, string][] = [['GET', '/api/workspace'], ['POST', '/api/workspace'], ['POST', '/api/chat'], ['GET', '/api/chats/x'], ['PUT', '/api/chats/x'], ['DELETE', '/api/chats/x'], ['GET', '/api/connect'], ['POST', '/api/connect'], ['PATCH', '/api/connect'], ['DELETE', '/api/connect'], ['POST', '/api/files'], ['GET', '/api/files/x'], ['GET', '/api/auth/passkey'], ['DELETE', '/api/auth/passkey?id=x'], ['POST', '/api/auth/logout']]
   for (const [method, url] of doors) expect([url, method, (await fetch(app.base + url, { method, headers: { origin: app.base } })).status]).toEqual([url, method, 401])
