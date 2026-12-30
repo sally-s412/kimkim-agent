@@ -1,0 +1,59 @@
+# Kiến trúc
+
+```
+Trình duyệt (PWA)                       Vercel Functions                  Bên ngoài
+components/  giao diện
+lib/client/  trạng thái, giọng nói  →   app/api/*       cửa vào, kiểm quyền
+             đọc tệp ngay trên máy      lib/server/*    AI, công cụ, lưu trữ  →  OpenRouter (miễn phí)
+             IndexedDB: bản sao offline                                       →  Vercel Blob (riêng tư)
+                       lib/shared/*  kiểu dữ liệu, thao tác, ngày giờ (dùng chung hai bên)
+```
+
+## Dữ liệu
+
+| Tệp trong Blob | Nội dung |
+|---|---|
+| `kim-v4/{space}/workspace.json` | Việc, trí nhớ, danh sách chat, yêu cầu duyệt, nhật ký, cài đặt |
+| `kim-v4/{space}/chats/{id}.json` | Tin nhắn của một cuộc trò chuyện |
+| `kim-v4/files/{id}.jpg` | Ảnh đã thu nhỏ |
+| `kim-v4/auth.json` | Passkey, số lần sai, phiên bản phiên đăng nhập |
+| `kim-v4/ai.json` | Khoá AI đã mã hoá |
+
+`space` là `personal` hoặc `work`; hai không gian không đọc được của nhau.
+
+Mọi thay đổi là một **thao tác** (`lib/shared/ops.ts`). Trình duyệt áp dụng ngay rồi gửi lên; máy chủ áp dụng cùng hàm đó lên bản mới nhất, ghi kèm `ifMatch`, trùng thì đọc lại và thử lại. Vì vậy hai thiết bị sửa cùng lúc không ghi đè nhau. Mất mạng thì hàng đợi nằm trong IndexedDB và gửi sau.
+
+Gói Hobby cho khoảng 2.000 lần ghi/liệt kê Blob mỗi tháng, nên mỗi lượt chat chỉ ghi một lần; danh sách chat chỉ ghi khi có chat mới hoặc đã cũ hơn 10 phút.
+
+## Một lượt trò chuyện
+
+1. `POST /api/chat` nhận tin nhắn mới và `afterId` (tin nhắn đứng trước). Lịch sử lấy từ máy chủ, không tin trình duyệt.
+2. Lệnh rõ ràng ("thêm việc…", "hôm nay cần làm gì") chạy ngay bằng mã, không tốn lượt AI.
+3. Chọn mô hình đã xác minh miễn phí, tối đa hai nhóm dự phòng.
+4. Chỉ gửi kèm hồ sơ cơ bản và những trí nhớ có từ trùng với câu hỏi (`recall`).
+5. Công cụ chỉ trả kết quả **sau khi** đã lưu xong, nên thẻ trên màn hình luôn là dữ liệu thật.
+6. Rời trang hay mất mạng, máy chủ vẫn viết nốt và lưu. Bấm Dừng thì phần đang thấy là phần được giữ.
+
+## Quyền tự quyết
+
+| Kim tự làm | Kim phải xin duyệt |
+|---|---|
+| Thêm, sửa, đánh dấu xong việc; ghi nhớ | Xoá việc; quên; gửi email |
+
+Email được chuyển sang ứng dụng thư của bạn, bạn là người bấm gửi. Kim không bao giờ nói "đã gửi".
+
+## Bảo mật
+
+- Một chủ sở hữu. Mật mã đặt ở máy chủ, thêm passkey (Face ID/vân tay). Sai nhiều lần thì khoá tăng dần.
+- Phiên là cookie `__Host-`, HttpOnly, mã hoá; "Đăng xuất mọi thiết bị" vô hiệu mọi phiên.
+- Mọi API kiểm phiên và nguồn gốc yêu cầu. Khoá AI không bao giờ xuống trình duyệt.
+- CSP chỉ cho kết nối về chính ứng dụng. Ảnh từ xa trong câu trả lời đổi thành liên kết.
+- Nội dung tệp đính kèm được đánh dấu là dữ liệu. Hành động khó đảo ngược luôn cần bấm duyệt, nên một tệp có cài lệnh cũng không tự xoá hay gửi gì được.
+
+## Kim
+
+Artwork từ bộ ảnh của San San. `components/kim/Kim.tsx` ghép 8 lớp (tai, thân, mắt, mí, hàm) và điều khiển bằng lò xo; 12 trạng thái là 12 bộ số trong `FACES`. Các tư thế còn lại là ảnh tĩnh cho từng khoảnh khắc (`POSES`). Hàm chỉ động khi trình duyệt báo đang phát tiếng thật. Bật "giảm chuyển động" thì Kim đứng yên.
+
+## Thiết kế
+
+Ba hướng đã cân nhắc: điện ảnh tối màu, thư giấy kem có chân chữ, và **phông nền studio**. Chọn hướng thứ ba vì màu phẳng làm bộ lông của Kim nổi lên và không giống giao diện AI nào khác. Phông đổi theo giờ: bơ (sáng), trời (trưa), hồng (tối), xanh đêm (khuya và giao diện tối). Kim đứng sau "chiếc bàn" là ô nhập; khi trò chuyện, Kim ló đầu trên mép ô nhập. Token nằm ở đầu `app/globals.css`.

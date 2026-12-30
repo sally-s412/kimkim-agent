@@ -1,0 +1,218 @@
+import {
+  consumeStream, convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, isStepCount, smoothStream,
+  streamText, toUIMessageStream, type ModelMessage,
+} from 'ai'
+import { after } from 'next/server'
+import { z } from 'zod'
+import { guard, json } from '@/lib/server/auth'
+import { kimModel, troubleOf } from '@/lib/server/free-models'
+import { quickCommand } from '@/lib/server/quick'
+import { instructions, kimTools, type ListOut, type TasksOut } from '@/lib/server/tools'
+import { loadChat, loadWorkspace, mutate, readFile, updateChat } from '@/lib/server/workspace'
+import { day } from '@/lib/shared/dates'
+import { recall } from '@/lib/shared/recall'
+import { uid, type KimMessage, type Space } from '@/lib/shared/types'
+
+export const maxDuration = 120
+
+const text = z.object({ type: z.literal('text'), text: z.string().max(24_000) })
+const doc = z.object({
+  type: z.literal('data-doc'),
+  data: z.object({ name: z.string().max(200), kind: z.string().max(20), text: z.string().max(60_000), truncated: z.boolean().optional() }),
+})
+const image = z.object({
+  type: z.literal('file'), mediaType: z.literal('image/jpeg'), filename: z.string().max(200).optional(),
+  url: z.string().regex(/^(\/api\/files\/[\w-]{1,100}|data:image\/jpeg;base64,[\w+/=]{1,3000000})$/),
+})
+const userMessage = z.object({
+  id: z.string().min(1).max(100), role: z.literal('user'),
+  parts: z.array(z.discriminatedUnion('type', [text, doc, image])).min(1).max(8),
+})
+const body = z.object({
+  space: z.enum(['personal', 'work']),
+  chatId: z.string().regex(/^[\w-]{1,100}$/),
+  /** Names this attempt, so that pressing stop affects no later one. */
+  run: z.string().min(1).max(100),
+  message: userMessage,
+  /** Everything after this message is replaced; null means the very start. */
+  afterId: z.string().max(100).nullable(),
+  /** Temporary chats are never stored, so the client carries the history. */
+  temporary: z.array(z.object({ id: z.string().max(100), role: z.enum(['user', 'assistant']), text: z.string().max(24_000) })).max(40).optional(),
+})
+
+const plain = (m: KimMessage) => m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')
+const titleOf = (m: KimMessage) => {
+  const doc = m.parts.find((p) => p.type === 'data-doc')
+  const line = plain(m).replace(/^(?:hey )?kim(?: ơi)?[,!]?\s*/i, '').split('\n')[0].trim() || doc?.data.name || 'Ảnh'
+  const short = line.length > 60 ? line.slice(0, 60).replace(/\s\S*$/, '') + '…' : line
+  return short.charAt(0).toUpperCase() + short.slice(1)
+}
+
+/** Recent turns within a fixed budget. Old attachments shrink, old images are dropped. */
+async function forModel(messages: KimMessage[]): Promise<ModelMessage[]> {
+  let budget = 60_000
+  const kept: KimMessage[] = []
+  for (const m of messages.slice(-30).reverse()) {
+    const newest = kept.length === 0
+    const parts = await Promise.all(
+      m.parts.map(async (p): Promise<KimMessage['parts'][number] | null> => {
+        if (p.type === 'data-doc') {
+          const t = newest ? p.data.text : p.data.text.slice(0, 6000)
+          return { type: 'text', text: `<tep ten="${p.data.name.replace(/["<>]/g, '')}">\n${t}\n</tep>` }
+        }
+        if (p.type === 'file') {
+          if (kept.length > 4) return { type: 'text', text: '[ảnh đã gửi trước đó]' }
+          if (p.url.startsWith('data:')) return p
+          const f = await readFile(p.url.slice('/api/files/'.length))
+          return f ? { ...p, url: `data:image/jpeg;base64,${f.body.toString('base64')}` } : { type: 'text', text: '[ảnh không còn]' }
+        }
+        return p.type === 'reasoning' ? null : p
+      }),
+    )
+    const next = { ...m, parts: parts.filter((p) => p !== null) }
+    const size = next.parts.reduce((n, p) => n + (p.type === 'text' ? p.text.length : 400), 0)
+    if (!newest && size > budget) break
+    budget -= size
+    kept.unshift(next)
+  }
+  while (kept.length > 1 && kept[0].role === 'assistant') kept.shift()
+  return convertToModelMessages(kept, { ignoreIncompleteToolCalls: true })
+}
+
+export async function POST(req: Request) {
+  const no = await guard(req)
+  if (no) return no
+  const parsed = body.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return json({ error: 'length' }, 400)
+  const { space, chatId, afterId, temporary, run } = parsed.data
+  const message: KimMessage = { ...parsed.data.message, metadata: { at: Date.now() } }
+
+  let before: KimMessage[]
+  if (temporary) before = temporary.map((m) => ({ id: m.id, role: m.role, parts: [{ type: 'text', text: m.text }] }))
+  else {
+    const { doc } = await loadChat(space, chatId)
+    const at = afterId === null ? -1 : doc.messages.findIndex((m) => m.id === afterId)
+    // A message we never stored (its reply failed) is simply not part of the history.
+    before = afterId !== null && at < 0 ? doc.messages : doc.messages.slice(0, at + 1)
+  }
+  const messages = [...before, message]
+  const replyId = uid()
+
+  let settle = () => {}
+  const settled = new Promise<void>((r) => (settle = r))
+  after(() => settled)
+
+  const save = async (reply: KimMessage) => {
+    try {
+      if (temporary || !reply.parts.some((p) => p.type !== 'step-start' && p.type !== 'reasoning')) return
+      const clean = { ...reply, parts: reply.parts.filter((p) => p.type !== 'reasoning') }
+      let stopped = false
+      await updateChat(space, chatId, (d) => {
+        // The person pressed stop: what they kept on screen is the answer.
+        if (d.stopped?.includes(run)) {
+          stopped = true
+          return null
+        }
+        return { id: chatId, messages: [...messages, clean], stopped: d.stopped }
+      })
+      if (stopped) return
+      const { ws } = await loadWorkspace(space)
+      const known = ws.chats.find((c) => c.id === chatId)
+      if (!known || known.legacy || Date.now() - known.at > 10 * 60_000)
+        await mutate(space, [{ op: 'chat.put', id: chatId, title: titleOf(messages[0]), at: Date.now() }])
+    } catch (e) {
+      console.error('save failed', (e as Error).message)
+    } finally {
+      settle()
+    }
+  }
+  const respond = (stream: ReturnType<typeof createUIMessageStream<KimMessage>>) =>
+    createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream, headers: { 'cache-control': 'no-store' } })
+
+  const tools = kimTools(space, chatId)
+  const question = plain(message)
+  const quick = temporary || message.parts.some((p) => p.type !== 'text') ? null : quickCommand(question, day())
+  if (quick) {
+    return respond(
+      createUIMessageStream<KimMessage>({
+        generateId: () => replyId,
+        originalMessages: messages,
+        execute: async ({ writer }) => {
+          writer.write({ type: 'start', messageId: replyId, messageMetadata: { at: Date.now(), local: true } })
+          const id = uid()
+          const opts = { toolCallId: id, messages: [], context: undefined } as never
+          writer.write({ type: 'tool-input-available', toolCallId: id, toolName: quick.tool, input: quick.input })
+          const output = (quick.tool === 'add_tasks'
+            ? await tools.add_tasks.execute!(quick.input, opts)
+            : await tools.list_tasks.execute!(quick.input, opts)) as TasksOut | ListOut
+          writer.write({ type: 'tool-output-available', toolCallId: id, output })
+          const n = output.taskIds.length
+          const clash = 'clashes' in output ? output.clashes : []
+          const said =
+            quick.tool === 'add_tasks'
+              ? [`Xong, Kim đã ghi ${n} việc.`, ...clash.map((c) => `Để ý nhé: ${c}.`)].join(' ')
+              : n ? 'Việc đến hạn và việc quan trọng Kim xếp lên trước.' : 'Danh sách đang trống. Bạn rảnh thật, hay là chưa kể cho Kim?'
+          writer.write({ type: 'text-start', id: 't' })
+          writer.write({ type: 'text-delta', id: 't', delta: said })
+          writer.write({ type: 'text-end', id: 't' })
+          writer.write({ type: 'finish' })
+        },
+        onError: () => 'busy',
+        onEnd: ({ responseMessage }) => save(responseMessage),
+      }),
+    )
+  }
+
+  try {
+    const vision = messages.slice(-5).some((m) => m.parts.some((p) => p.type === 'file'))
+    const [model, { ws }] = await Promise.all([kimModel(vision), loadWorkspace(space)])
+    if (!model) {
+      settle()
+      return json({ error: 'connect' }, 409)
+    }
+    const used = temporary || !ws.settings.memory ? [] : recall(ws.memories, question)
+    const active = temporary ? undefined : ws.settings.memory ? tools : { ...tools, remember: undefined!, forget: undefined! }
+    const result = streamText({
+      model,
+      instructions: instructions(space as Space, used, ws.settings.memory, !!temporary),
+      messages: await forModel(messages),
+      tools: active && (Object.fromEntries(Object.entries(active).filter(([, t]) => t)) as typeof tools),
+      // One request answers most turns: stop as soon as Kim has both acted and spoken.
+      stopWhen: [
+        isStepCount(5),
+        ({ steps }) => {
+          const s = steps.at(-1)
+          return !!s && s.text.trim().length > 12 && s.toolCalls.length > 0 && s.toolCalls.every((c) => c.toolName !== 'list_tasks') &&
+            s.toolResults.every((r) => !((r.output as TasksOut)?.clashes?.length)) && s.toolResults.length === s.toolCalls.length
+        },
+      ],
+      maxOutputTokens: 4000,
+      maxRetries: 0,
+      experimental_transform: smoothStream({ delayInMs: 12 }),
+      timeout: { totalMs: 110_000 },
+    })
+    return respond(
+      toUIMessageStream<typeof tools, KimMessage>({
+        stream: result.stream as never,
+        originalMessages: messages,
+        generateMessageId: () => replyId,
+        sendReasoning: false,
+        messageMetadata: ({ part }) =>
+          part.type === 'start'
+            ? { at: Date.now(), ...(used.length ? { remembered: used.map((m) => m.text) } : {}) }
+            : part.type === 'finish'
+              ? { finish: part.finishReason }
+              : undefined,
+        onError: (e) => {
+          const t = troubleOf(e)
+          console.error('chat', t, (e as Error)?.message?.slice(0, 200))
+          return t
+        },
+        onEnd: ({ responseMessage }) => save(responseMessage),
+      }) as never,
+    )
+  } catch (e) {
+    settle()
+    return json({ error: troubleOf(e) }, 503)
+  }
+}
