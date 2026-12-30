@@ -1,5 +1,5 @@
 'use client'
-import { Archive, Brain, CalendarDays, Ellipsis, History, Pin, Search, Settings2, SquarePen } from 'lucide-react'
+import { Archive, Blocks, Brain, CalendarDays, Ellipsis, History, Pin, Search, Settings2, SquarePen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, useApp } from '@/lib/client/app'
 import { day } from '@/lib/shared/dates'
@@ -9,6 +9,7 @@ import { Sheet } from '../ui/bits'
 export const PAGES = [
   ['/today', 'Lịch và việc', CalendarDays],
   ['/memory', 'Trí nhớ', Brain],
+  ['/apps', 'Ứng dụng', Blocks],
   ['/activity', 'Hoạt động', History],
   ['/settings', 'Cài đặt', Settings2],
 ] as const

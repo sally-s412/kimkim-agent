@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { Root } from '@/components/app/Shell'
 
-const VIEWS = ['today', 'memory', 'activity', 'settings', 'tam']
+const VIEWS = ['today', 'memory', 'apps', 'activity', 'settings', 'tam']
 export const dynamicParams = true
 export const generateStaticParams = () => [{ path: [] }, ...VIEWS.map((v) => ({ path: [v] }))]
 export default async function Page({ params }: { params: Promise<{ path?: string[] }> }) {

@@ -42,7 +42,10 @@ export const server = http.createServer(async (req, res) => {
   const tomorrow = new Date(Date.now() + 7 * 36e5 + 864e5).toISOString().slice(0, 10)
   send({ role: 'assistant', content: '' })
   await wait(350)
+  if (after && /ghi chú/.test(q)) { await say('Khách sạn của bạn là Mây Lang Thang, nhận phòng lúc 14 giờ nhé.'); return end() }
   if (after) { await say('Để ý nhé, hai việc đang trùng giờ. Kim nghĩ nên dời một việc sang 11:30.'); return end() }
+  if (/ghi chú/.test(q)) { call('search_notes', { query: 'khách sạn' }); return end('tool_calls') }
+  if (/vừa ăn trưa/.test(q)) { await say('Mình điền sẵn rồi, bạn mở KimPay bấm Lưu nhé.'); call('log_expense', { what: 'Ăn trưa', amount: 45000 }); return end('tool_calls') }
   if (/mai mình có/i.test(q)) {
     await say('Kim xếp xong ngày mai cho bạn rồi, việc có hạn chót lên trước.')
     call('add_tasks', { tasks: [

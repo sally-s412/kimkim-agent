@@ -4,10 +4,11 @@ import {
 } from 'ai'
 import { after } from 'next/server'
 import { z } from 'zod'
+import { reach, usable } from '@/lib/server/apps'
 import { guard, json } from '@/lib/server/auth'
 import { answeredBy, detailOf, kimModel, troubleOf } from '@/lib/server/free-models'
-import { quickCommand } from '@/lib/server/quick'
-import { instructions, kimTools, type ListOut, type TasksOut } from '@/lib/server/tools'
+import { quickCommand, sayQuick } from '@/lib/server/quick'
+import { instructions, kimTools, type TasksOut } from '@/lib/server/tools'
 import { loadChat, loadWorkspace, mutate, readFile, updateChat } from '@/lib/server/workspace'
 import { effortSchema, modelSchema, pluginSchema, styleSchema } from '@/lib/shared/choice'
 import { day } from '@/lib/shared/dates'
@@ -37,11 +38,13 @@ const body = z.object({
   message: userMessage,
   /** Everything after this message is replaced; null means the very start. */
   afterId: z.string().max(100).nullable(),
-  choice: z.object({ model: modelSchema.default(''), effort: effortSchema.default('low'), style: styleSchema.default('natural'), off: z.array(pluginSchema).max(3).default([]) }).default({ model: '', effort: 'low', style: 'natural', off: [] }),
+  choice: z.object({ model: modelSchema.default(''), effort: effortSchema.default('low'), style: styleSchema.default('natural'), off: z.array(pluginSchema).max(4).default([]) }).default({ model: '', effort: 'low', style: 'natural', off: [] }),
   /** Temporary chats are never stored, so the client carries the history. */
   temporary: z.array(z.object({ id: z.string().max(100), role: z.enum(['user', 'assistant']), text: z.string().max(24_000) })).max(40).optional(),
 })
 
+/** Tools that fetch something for Kim to talk about, so a turn never ends on them. */
+const READS = new Set(['list_tasks', 'see_spending', 'see_meals', 'search_notes', 'see_events'])
 const plain = (m: KimMessage) => m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')
 const titleOf = (m: KimMessage) => {
   const doc = m.parts.find((p) => p.type === 'data-doc')
@@ -131,9 +134,11 @@ export async function POST(req: Request) {
   const respond = (stream: ReturnType<typeof createUIMessageStream<KimMessage>>) =>
     createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream, headers: { 'cache-control': 'no-store' } })
 
-  const tools = kimTools(space, chatId)
+  const apps = await reach()
+  const tools = kimTools(space, chatId, apps)
   const question = plain(message)
-  const quick = temporary || choice.off.includes('tasks') || message.parts.some((p) => p.type !== 'text') ? null : quickCommand(question, day())
+  const found = temporary || message.parts.some((p) => p.type !== 'text') ? null : quickCommand(question, day())
+  const quick = !found || choice.off.includes(found.plugin) || (found.plugin === 'apps' && !usable(apps)[found.tool as 'see_events']) ? null : found
   if (quick) {
     return respond(
       createUIMessageStream<KimMessage>({
@@ -144,16 +149,10 @@ export async function POST(req: Request) {
           const id = uid()
           const opts = { toolCallId: id, messages: [], context: undefined } as never
           writer.write({ type: 'tool-input-available', toolCallId: id, toolName: quick.tool, input: quick.input })
-          const output = (quick.tool === 'add_tasks'
-            ? await tools.add_tasks.execute!(quick.input, opts)
-            : await tools.list_tasks.execute!(quick.input, opts)) as TasksOut | ListOut
+          const run = tools[quick.tool].execute as unknown as (input: unknown, o: unknown) => Promise<object>
+          const output = await run(quick.input, opts)
           writer.write({ type: 'tool-output-available', toolCallId: id, output })
-          const n = output.taskIds.length
-          const clash = 'clashes' in output ? output.clashes : []
-          const said =
-            quick.tool === 'add_tasks'
-              ? [`Xong rồi, mình đã ghi ${n} việc cho bạn.`, ...clash.map((c) => `Bạn để ý giúp mình nhé: ${c}.`)].join(' ')
-              : n ? 'Mình xếp các việc đến hạn và việc quan trọng lên trước nhé.' : 'Hiện bạn chưa có việc nào. Có gì cần nhớ, bạn cứ kể mình nghe nhé.'
+          const said = sayQuick(quick, output)
           writer.write({ type: 'text-start', id: 't' })
           writer.write({ type: 'text-delta', id: 't', delta: said })
           writer.write({ type: 'text-end', id: 't' })
@@ -175,14 +174,16 @@ export async function POST(req: Request) {
     const memory = ws.settings.memory && !choice.off.includes('memory')
     const used = temporary || !memory ? [] : recall(ws.memories, question)
     const { add_tasks, list_tasks, update_task, remove_tasks, draft_email, remember, forget } = tools
+    const open = Object.fromEntries(Object.entries(usable(apps)).filter(([, on]) => on).map(([name]) => [name, tools[name as keyof typeof tools]]))
     const active = {
       ...(choice.off.includes('tasks') ? {} : { add_tasks, list_tasks, update_task, remove_tasks }),
       ...(choice.off.includes('email') ? {} : { draft_email }),
       ...(memory ? { remember, forget } : {}),
+      ...(choice.off.includes('apps') ? {} : open),
     }
     const result = streamText({
       model,
-      instructions: instructions(space as Space, used, memory, !!temporary, choice),
+      instructions: instructions(space as Space, used, memory, !!temporary, apps, choice),
       messages: await forModel(messages),
       tools: temporary || !Object.keys(active).length ? undefined : (active as typeof tools),
       // One request answers most turns: stop as soon as Kim has both acted and spoken.
@@ -190,7 +191,7 @@ export async function POST(req: Request) {
         isStepCount(5),
         ({ steps }) => {
           const s = steps.at(-1)
-          return !!s && s.text.trim().length > 12 && s.toolCalls.length > 0 && s.toolCalls.every((c) => c.toolName !== 'list_tasks') &&
+          return !!s && s.text.trim().length > 12 && s.toolCalls.length > 0 && s.toolCalls.every((c) => !READS.has(c.toolName)) &&
             s.toolResults.every((r) => !((r.output as TasksOut)?.clashes?.length)) && s.toolResults.length === s.toolCalls.length
         },
       ],

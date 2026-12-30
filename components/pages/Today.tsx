@@ -2,9 +2,12 @@
 import { Bell, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '@/lib/client/app'
+import { loadEvents } from '@/lib/client/apps'
 import { addToCalendar } from '@/lib/client/calendar'
 import { addDays, clashes, day, longDate, parseTask, rank, weekday } from '@/lib/shared/dates'
+import type { CalEvent } from '@/lib/shared/apps'
 import type { Task } from '@/lib/shared/types'
+import { EventRow } from '../chat/app-cards'
 import { TaskRow } from '../chat/cards'
 import { Empty } from '../ui/bits'
 import { TaskEditor } from './TaskEditor'
@@ -16,8 +19,11 @@ export function Today() {
   const [line, setLine] = useState('')
   const [edit, setEdit] = useState<Task | null>(null)
   const [done, setDone] = useState(false)
+  const [events, setEvents] = useState<CalEvent[]>([])
+  useEffect(() => { let on = true; loadEvents(today, addDays(today, 13)).then((e) => on && setEvents(e), () => {}); return () => { on = false } }, [today])
   const strip = useRef<HTMLDivElement>(null)
   useEffect(() => { strip.current?.querySelector('[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [])
+  const meet = events.filter((e) => e.date === at)
   const open = ws.tasks.filter((t) => !t.done)
   const bad = new Set(clashes(ws.tasks).flatMap((p) => p.map((t) => t.id)))
   const on = open.filter((t) => t.date === at).sort((a, b) => (a.time || 'z').localeCompare(b.time || 'z') || +b.high - +a.high)
@@ -51,8 +57,9 @@ export function Today() {
         <input value={line} onChange={(e) => setLine(e.target.value)} maxLength={350} aria-label="Thêm việc" placeholder="Thêm việc, ví dụ: gọi mẹ 19h" enterKeyHint="done" />
         <button className="icon" aria-label="Thêm" disabled={!line.trim()}><Plus /></button>
       </form>
+      {meet.length > 0 && <section><h2>Lịch</h2><ul>{meet.map((e) => <EventRow key={e.id} event={e} />)}</ul></section>}
       {late.length > 0 && <section><h2 className="late">Quá hạn</h2>{list(late, true)}</section>}
-      {on.length > 0 ? list(on) : loaded && late.length === 0 && (
+      {on.length > 0 ? list(on) : loaded && late.length === 0 && meet.length === 0 && (
         finished.some((t) => t.date === at) ? (
           <Empty pose="crown" title={at === today ? 'Xong hết việc hôm nay' : 'Ngày này xong hết rồi'}>Bạn làm tốt lắm.</Empty>
         ) : (

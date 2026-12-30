@@ -34,6 +34,23 @@ Gói Hobby cho khoảng 2.000 lần ghi/liệt kê Blob mỗi tháng, nên mỗi
 5. Công cụ chỉ trả kết quả **sau khi** đã lưu xong, nên thẻ trên màn hình luôn là dữ liệu thật.
 6. Rời trang hay mất mạng, máy chủ vẫn viết nốt và lưu. Bấm Dừng thì phần đang thấy là phần được giữ.
 
+## Ứng dụng khác
+
+`lib/server/apps/` đọc bốn ứng dụng của San San, `app/api/apps/route.ts` lo kết nối, `lib/shared/apps.ts` giữ kiểu dữ liệu chung. Không có đường nào ghi ngược lại.
+
+| Ứng dụng | Kết nối bằng | Nằm ở đâu |
+|---|---|---|
+| KimPay | đăng nhập; trình duyệt tự suy khoá từ mật khẩu | cookie HttpOnly đã niêm phong của riêng máy đó, 60 ngày, tự gia hạn |
+| KimKim Bistro | mã đồng bộ 24 ký tự | `apps.json`, niêm phong |
+| KimNotes | đăng nhập một lần, chỉ giữ phiên | `apps.json`, niêm phong |
+| Lịch | địa chỉ iCal bí mật | `apps.json`, niêm phong |
+
+- Sổ KimPay được mã hoá đầu cuối. Máy chủ chỉ mở nó trong bộ nhớ cho đúng một yêu cầu rồi bỏ. Các phép tính trong `kimpay.ts` theo đúng `calc.ts` của KimPay.
+- Địa chỉ lịch chỉ được trỏ về Google, Outlook, iCloud, không theo chuyển hướng, tối đa 6 MB.
+- Chữ trong KimNotes nằm trong bộ nhớ máy chủ và chỉ tải thêm phần thay đổi. Sổ khoá không được giữ chữ nào.
+- Mô hình chỉ nhận công cụ của ứng dụng đã kết nối, và chỉ nhận dữ liệu khi gọi công cụ. Kết quả đó nằm trong lịch sử trò chuyện như mọi câu trả lời.
+- Khi một ứng dụng đổi giao thức, sửa tệp cùng tên trong `lib/server/apps/`. `KIM_APPS_URL` cho phép chạy `tests/e2e/apps.test.ts` với mã máy chủ thật của các ứng dụng thay cho bản đóng thế.
+
 ## Quyền tự quyết
 
 | Kim tự làm | Kim phải xin duyệt |

@@ -7,6 +7,7 @@ export const PLUGINS = {
   tasks: ['Lịch và việc', 'Ghi, xem, dời và xoá việc'],
   memory: ['Trí nhớ', 'Nhớ điều bạn kể, dùng khi liên quan'],
   email: ['Soạn email', 'Viết bản nháp để bạn tự gửi'],
+  apps: ['Ứng dụng khác', 'Đọc KimPay, lịch, KimNotes, Bistro khi cần'],
 } as const
 export type Plugin = keyof typeof PLUGINS
 export const STYLES = {
@@ -19,7 +20,7 @@ export type Style = keyof typeof STYLES
 
 export const effortSchema = z.enum(['low', 'medium', 'high'])
 export const styleSchema = z.enum(['natural', 'short', 'detailed', 'formal'])
-export const pluginSchema = z.enum(['tasks', 'memory', 'email'])
+export const pluginSchema = z.enum(['tasks', 'memory', 'email', 'apps'])
 /** An empty model means Kim picks. */
 export const modelSchema = z.string().max(120).regex(/^[\w./:~-]*$/)
 

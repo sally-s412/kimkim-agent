@@ -74,7 +74,7 @@ describe('memory', () => {
 
 describe('commands that need no AI', () => {
   it('adds several tasks', () => expect(quickCommand('Kim ơi, thêm việc mua sữa; gọi mẹ', '2026-12-30')).toMatchObject({ tool: 'add_tasks', input: { tasks: [{ title: 'Mua sữa' }, { title: 'Gọi mẹ' }] } }))
-  it('lists today', () => expect(quickCommand('Hôm nay mình cần làm gì?', '2026-12-30')).toEqual({ tool: 'list_tasks', input: { to: '2026-12-30' } }))
+  it('lists today', () => expect(quickCommand('Hôm nay mình cần làm gì?', '2026-12-30')).toEqual({ plugin: 'tasks', tool: 'list_tasks', input: { to: '2026-12-30' } }))
   it('leaves everything else to the AI', () => expect(quickCommand('Thêm chút muối vào canh được không?', '2026-12-30')).toBeNull())
 })
 
@@ -137,13 +137,14 @@ describe('thinking levels', () => {
 })
 
 describe("Kim's voice", () => {
-  const said = instructions('personal', [], true, false, { off: [], style: 'natural' })
+  const none = { pay: null, kimpay: false, notes: false, bistro: false, calendar: false }
+  const said = instructions('personal', [], true, false, none, { off: [], style: 'natural' })
   it('is the warm friend San San wrote, and never haughty', () => {
     expect(said).toContain('Luôn xưng "mình"')
     expect(said).toContain('nhẹ nhàng')
     expect(said).not.toMatch(/hơi kiêu|liếc xéo/)
   })
   it('does not send people to a Gmail switch that does not exist', () => {
-    expect(said).toContain('trong cài đặt chưa có chỗ nào để bật')
+    expect(said).toContain('chưa đọc được Gmail và chưa có chỗ nào để bật')
   })
 })

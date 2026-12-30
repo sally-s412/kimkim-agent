@@ -7,6 +7,7 @@ import { uid } from '@/lib/shared/types'
 import { ChatPage } from '../chat/ChatPage'
 import { Kim } from '../kim/Kim'
 import { Activity } from '../pages/Activity'
+import { Apps } from '../pages/Apps'
 import { Memory } from '../pages/Memory'
 import { Settings } from '../pages/Settings'
 import { SignIn } from '../pages/SignIn'
@@ -18,7 +19,7 @@ import { Sidebar } from './Sidebar'
 export function Root() {
   return <AppProvider><Shell /></AppProvider>
 }
-const VIEWS = ['/today', '/memory', '/activity', '/settings']
+const VIEWS = ['/today', '/memory', '/apps', '/activity', '/settings']
 
 function Shell() {
   const app = useApp()
@@ -33,7 +34,7 @@ function Shell() {
       void navigator.serviceWorker.register('/sw.js').then(async () => {
         // The first visit loads its code before the worker exists; keep that too, so offline works from day one.
         const used = performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith('/_next/static/'))
-        const shelf = await caches.open('kim-shell-7')
+        const shelf = await caches.open('kim-shell-8')
         for (const u of new Set(used.map((x) => x.pathname + x.search))) if (!(await shelf.match(u))) await shelf.add(u).catch(() => {})
       }).catch(() => {})
     }
@@ -78,7 +79,7 @@ function Shell() {
           {(chatId || !isChat) && <button className="icon" onClick={start} aria-label="Cuộc trò chuyện mới"><SquarePen /></button>}
         </header>
         {!isChat ? (
-          <div className="page">{path === '/today' ? <Today /> : path === '/memory' ? <Memory /> : path === '/activity' ? <Activity /> : <Settings />}</div>
+          <div className="page">{path === '/today' ? <Today /> : path === '/memory' ? <Memory /> : path === '/apps' ? <Apps /> : path === '/activity' ? <Activity /> : <Settings />}</div>
         ) : (
           fresh && <ChatPage key={space + (home ? fresh + temporary : chatId)} id={home ? fresh : chatId!} home={home} temporary={temporary} />
         )}

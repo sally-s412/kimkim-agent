@@ -1,5 +1,23 @@
 # Thay đổi
 
+## 4.2.0 (31/12/2026)
+
+**Kết nối các ứng dụng khác**, ở mục Ứng dụng trên thanh bên. Kim chỉ đọc, không sửa gì bên đó.
+
+- **KimPay**: tổng chi, theo nhóm, ngân sách, hoá đơn sắp tới, tìm khoản chi. Mật khẩu không rời trình duyệt; mỗi máy kết nối riêng. Khoản chi mới được điền sẵn để bạn tự bấm Lưu trong KimPay.
+- **Lịch** Google, Outlook, iCloud qua địa chỉ iCal bí mật, kể cả lịch lặp, buổi dời và buổi huỷ.
+- **KimNotes**: tìm trong ghi chú. Sổ khoá PIN và sổ trong thùng rác không được đọc.
+- **KimKim Bistro**: bữa ăn đã chọn hoặc gợi ý, đồ trong bếp.
+- KimFilm và KimKim Studio giữ mọi thứ trên máy nên chỉ có nút mở nhanh.
+- Hỏi ngắn như "hôm nay tiêu bao nhiêu", "tối nay ăn gì", "lịch hôm nay" được trả lời ngay, không qua AI, không tốn lượt.
+- Tắt được cả nhóm trong menu dấu cộng.
+
+**Giao diện**
+
+- Trang chủ có thẻ Hôm nay: việc, sự kiện, bữa tới và số đã tiêu; tích xong ngay tại chỗ, lỡ tay thì tích lại.
+- Gợi ý câu tiếp theo dưới câu trả lời cuối.
+- Kim đổi dáng theo lúc: xong hết việc, khuya, giờ trưa, sáng Chủ nhật, dịp lễ, khi bạn gửi ảnh hay tài liệu.
+
 ## 4.1.2 (30/12/2026)
 
 - Khung app đứng yên trên iPhone. Trước đây sau khi gõ chữ, iOS đẩy cả trang lên rồi không trả về, nên phần đầu chui dưới đồng hồ và hở một khoảng ở đáy. Nay trang tự về đúng chỗ khi bàn phím đóng, khi quay lại app, và ngón tay chỉ kéo được những danh sách thật sự cuộn (`lib/client/frame.ts`).

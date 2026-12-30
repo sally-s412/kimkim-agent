@@ -6,12 +6,14 @@ import { textOf, useApp } from '@/lib/client/app'
 import type { ApprovalOut, ListOut, MemoryOut, TasksOut } from '@/lib/server/tools'
 import type { DocPart, KimMessage } from '@/lib/shared/types'
 import { Sheet } from '../ui/bits'
+import { EventsCard, LogCard, MealCard, NotesCard, SpendCard } from './app-cards'
 import { ApprovalCard, MemoryLine, TaskCard } from './cards'
 import { Markdown } from './Markdown'
 
 const DOING: Record<string, string> = {
   add_tasks: 'Kim đang ghi việc', list_tasks: 'Kim đang xem lịch của bạn', update_task: 'Kim đang sửa việc', remove_tasks: 'Kim đang tìm việc cần xoá',
   draft_email: 'Kim đang soạn thư', remember: 'Kim đang ghi nhớ', forget: 'Kim đang tìm trong trí nhớ',
+  see_spending: 'Kim đang xem sổ chi tiêu', log_expense: 'Kim đang điền khoản chi', see_meals: 'Kim đang hỏi Bistro', search_notes: 'Kim đang tìm trong ghi chú', see_events: 'Kim đang xem lịch của bạn',
 }
 type Part = KimMessage['parts'][number]
 
@@ -32,6 +34,14 @@ function ToolPart({ part, live }: { part: Extract<Part, { toolCallId: string }>;
     const o = part.output as TasksOut & ListOut
     return <TaskCard ids={o.taskIds} day={name === 'add_tasks' ? o.day : undefined} />
   }
+  const out = part.output as object
+  // Why it failed is in Kim's own answer; an empty card would only repeat it.
+  if ('failed' in out) return null
+  if (name === 'see_spending') return <SpendCard out={out as never} />
+  if (name === 'log_expense') return <LogCard out={out as never} />
+  if (name === 'see_meals') return <MealCard out={out as never} />
+  if (name === 'search_notes') return <NotesCard out={out as never} />
+  if (name === 'see_events') return <EventsCard out={out as never} />
   return null
 }
 

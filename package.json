@@ -1,7 +1,7 @@
 {
   "name": "kimkim-agent",
   "private": true,
-  "version": "4.1.2",
+  "version": "4.2.0",
   "engines": {
     "node": ">=22"
   },
@@ -20,6 +20,7 @@
     "@simplewebauthn/server": "^14.2.1",
     "@vercel/blob": "^3.0.1",
     "ai": "^7.1.23",
+    "ical.js": "^2.2.1",
     "jose": "^6.3.1",
     "lucide-react": "^1.97.0",
     "mammoth": "^1.13.1",

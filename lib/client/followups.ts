@@ -34,6 +34,15 @@ export function followups(messages: KimMessage[], ws: Workspace, temporary = fal
       if (clashes(open).length) add('Dời cho hết trùng giờ', 'Dời giúp mình để các việc này không trùng giờ nữa.')
       if (open.length > 1) add('Nên làm gì trước?', 'Trong các việc này mình nên làm gì trước?')
       if (open.length > 1 && open.some((t) => !t.time)) add('Xếp giờ cho từng việc', 'Xếp giờ hợp lý cho từng việc giúp mình.')
+    } else if (!('failed' in (last.output as object))) {
+      const o = last.output as { from?: string; to?: string; entries?: unknown[]; meals?: unknown[]; events?: unknown[]; found?: unknown[] }
+      if (name === 'see_spending') {
+        if (o.from === o.to) add('Cả tháng này', 'Chi tiêu tháng này')
+        else if (o.entries?.length) add('Tiết kiệm được ở đâu?', 'Nhìn vào các khoản này, mình có thể tiết kiệm ở đâu?')
+      }
+      if (name === 'see_events' && o.from === o.to) add('Cả tuần này', 'Lịch tuần này')
+      if (name === 'see_events' && (o.events?.length ?? 0) > 1) add('Lúc nào mình rảnh?', 'Với lịch này thì mình rảnh lúc nào?')
+      if (name === 'search_notes' && o.found?.length) add('Tóm tắt giúp mình', 'Tóm tắt những ghi chú này giúp mình.')
     }
     return out.slice(0, 3)
   }
