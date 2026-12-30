@@ -1,24 +1,26 @@
 'use client'
 import { useChat } from '@ai-sdk/react'
 import { isToolUIPart } from 'ai'
-import { ArrowDown, CalendarDays, FileText, ListChecks, Mail, MessageCircle } from 'lucide-react'
+import { ArrowDown, CalendarDays, FileText, Mail, MessageCircle } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, detailIn, textOf, troubleIn, useApp, type KimChat } from '@/lib/client/app'
 import type { Attachment } from '@/lib/client/attach'
 import { greeting, hints } from '@/lib/client/greeting'
+import { followups } from '@/lib/client/followups'
 import { draft } from '@/lib/client/local'
+import { moment } from '@/lib/client/moment'
 import { canSpeak, Speaker, unlockSpeech, vietnameseVoice } from '@/lib/client/speech'
-import { day, partOfDay } from '@/lib/shared/dates'
+import { partOfDay } from '@/lib/shared/dates'
 import { uid, type KimMessage } from '@/lib/shared/types'
 import { Kim, KimPose, type KimHandle, type Mood } from '../kim/Kim'
-import { season } from '../kim/season'
 import { Empty, Loading } from '../ui/bits'
 import { VoiceMode } from '../voice/VoiceMode'
 import { Composer, type ComposerHandle } from './Composer'
 import { Message } from './Message'
+import { NowCard } from './NowCard'
 import { trouble } from './trouble'
 
-const ICONS = { task: ListChecks, plan: CalendarDays, mail: Mail, chat: MessageCircle, doc: FileText }
+const ICONS = { plan: CalendarDays, mail: Mail, chat: MessageCircle, doc: FileText }
 
 /** Opens a stored conversation, then hands over to the live one. */
 export function ChatPage({ id, home, temporary }: { id: string; home: boolean; temporary: boolean }) {
@@ -239,9 +241,12 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
   }
   const hello = greeting(ws)
   const connect = ai !== null && !ai.connected
-  const costume = dressed && !focused && !value ? season(day()) : null
-  const pose = flash === 'skeptical' ? 'side' : costume
+  const event = empty && !temporary && dressed && !focused && !value ? moment(ws)?.pose : undefined
+  const holding = files.length ? (files.some((f) => f.type === 'doc') ? 'read' : 'camera') : undefined
+  const pose = flash === 'skeptical' ? 'side' : holding ?? (event === 'sleep' ? undefined : event)
   const asleep = empty && part === 'night' && !focused && !value && !flash
+  const next = busy || bad || editing || value || last?.metadata?.finish === 'length' ? [] : followups(messages, ws, temporary)
+  const ticked = useCallback((all: boolean) => { setDressed(true); setFlash(all ? 'excited' : 'success') }, [])
   return (
     <section
       className={'chat' + (empty ? ' chat-home studio' : '') + (focused ? ' chat-typing' : '')} data-part={part}
@@ -267,6 +272,7 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
             ))}
             {status === 'submitted' && <div className="wait" role="status">{slow && <KimPose pose="laptop" />}<p className="aside doing">{slow ? 'Kim vẫn đang làm, câu này hơi lâu' : 'Kim đang nghĩ'}</p></div>}
             {!busy && last?.metadata?.finish === 'length' && <button className="btn btn-quiet" onClick={() => void post('Viết tiếp phần còn lại nhé.')}>Viết tiếp</button>}
+            {next.length > 0 && <div className="chips next" role="group" aria-label="Gợi ý nói tiếp">{next.map((f) => <button key={f.text} className="chip" onClick={() => void post(f.say)}>{f.text}</button>)}</div>}
             {bad && (
               <div className="trouble" role="alert">
                 <KimPose pose={troubleIn(error) === 'quota' ? 'yawn' : 'box'} />
@@ -297,6 +303,7 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
               <ConnectButton />
             </div>
           ) : null)}
+          {empty && !temporary && !connect && <NowCard onDone={ticked} />}
           <Composer
             ref={composer} value={value} onChange={type} files={files} setFiles={setFiles} busy={busy} sending={sending} editing={!!editing} temporary={temporary}
             placeholder={empty ? 'Nhắn cho Kim' : 'Nhắn tiếp'} onSend={send} onStop={stop} onVoice={() => { speaker.current?.stop(); setReading(null); setVoice(true) }}

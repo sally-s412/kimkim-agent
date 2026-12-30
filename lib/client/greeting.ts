@@ -1,8 +1,9 @@
 import { addDays, clashes, clock, day, minutesOf, partOfDay, rank, shortDate } from '../shared/dates'
 import type { Workspace } from '../shared/types'
+import { moment } from './moment'
 
 export const OWNER = 'San\u00a0San'
-export type Hint = { icon: 'task' | 'plan' | 'mail' | 'chat' | 'doc'; text: string } & ({ say: string } | { go: string })
+export type Hint = { icon: 'plan' | 'mail' | 'chat' | 'doc'; text: string } & ({ say: string } | { go: string })
 
 /** Kim's opening line. It only ever mentions things that are really there. */
 export function greeting(ws: Workspace, now = Date.now()): { title: string; line: string } {
@@ -18,24 +19,25 @@ export function greeting(ws: Workspace, now = Date.now()): { title: string; line
   const clash = clashes(open.filter((t) => t.date === today))[0]
   if (waiting.length) return { title, line: waiting.length === 1 ? 'Có một việc đang chờ bạn duyệt, bạn xem giúp mình nhé.' : `Có ${waiting.length} việc đang chờ bạn duyệt, bạn xem giúp mình nhé.` }
   if (clash) return { title, line: `“${clash[0].title}” và “${clash[1].title}” đang trùng giờ, mình dời giúp bạn nhé?` }
-  if (soon) return { title, line: `Việc kế tiếp là “${soon.title}” lúc ${soon.time}.` }
-  if (late.length) return { title, line: late.length === 1 ? `“${late[0].title}” đã quá hạn, mình cùng xem lại nhé.` : `Có ${late.length} việc quá hạn, mình cùng xem lại nhé.` }
-  if (due.length) return { title, line: due.length === 1 ? `Hôm nay bạn chỉ có “${due[0].title}” thôi.` : `Hôm nay bạn có ${due.length} việc. Mình bắt đầu với “${due[0].title}” nhé.` }
+  // The card below already names each task, so Kim only says what it cannot.
+  const left = soon ? minutesOf(soon.time) - minutesOf(clock(now)) : 0
+  if (soon && left <= 90) return { title, line: left < 1 ? `Đến giờ “${soon.title}” rồi.` : `Còn ${left} phút nữa là tới “${soon.title}”.` }
+  if (late.length) return { title, line: late.length === 1 ? 'Có một việc quá hạn, mình cùng xem lại nhé.' : `Có ${late.length} việc quá hạn, mình cùng xem lại nhé.` }
+  if (due.length) return { title, line: due.length === 1 ? 'Hôm nay bạn chỉ có một việc thôi.' : `Hôm nay bạn có ${due.length} việc, mình làm từng cái một nhé.` }
+  const event = moment(ws, now)
+  if (event?.line) return { title, line: event.line }
   const next = open.filter((t) => t.date > today && t.date <= addDays(today, 3)).sort((a, b) => a.date.localeCompare(b.date))[0]
   if (next) return { title, line: `Hôm nay bạn thảnh thơi. ${shortDate(next.date, today)} có “${next.title}”.` }
   return {
     title,
-    line: part === 'night' ? 'Muộn rồi, bạn nhớ nghỉ sớm nhé.' : ws.chats.length ? 'Hôm nay mình bắt đầu từ đâu nhỉ?' : 'Mình là Kim. Kể mình nghe hôm nay của bạn nhé.',
+    line: part === 'night' ? 'Muộn rồi, bạn nhớ nghỉ sớm nhé.' : 'Hôm nay mình bắt đầu từ đâu nhỉ?',
   }
 }
 export function hints(ws: Workspace, now = Date.now()): Hint[] {
-  const today = day(0, now)
   const part = partOfDay(now)
   const out: Hint[] = []
   const mail = ws.approvals.find((a) => a.state === 'waiting' && a.kind === 'email')
   if (mail?.kind === 'email') out.push(mail.chatId ? { icon: 'mail', text: `Xem lại email “${mail.subject || 'chưa có tiêu đề'}”`, go: '/c/' + mail.chatId } : { icon: 'mail', text: 'Xem email đang chờ', go: '/activity' })
-  const due = ws.tasks.filter((t) => !t.done && t.date && t.date <= today)
-  if (due.length > 1) out.push({ icon: 'task', text: `Xem ${due.length} việc ${due.every((t) => t.date < today) ? 'quá hạn' : 'cần làm'}`, go: '/today' })
   if (part === 'evening' || part === 'night') out.push({ icon: 'plan', text: 'Lên lịch cho ngày mai', say: 'Giúp mình lên lịch ngày mai. ' })
   else out.push({ icon: 'plan', text: 'Sắp xếp ngày hôm nay', say: 'Hôm nay mình cần: ' })
   const last = ws.chats.filter((c) => !c.archived).sort((a, b) => b.at - a.at)[0]
