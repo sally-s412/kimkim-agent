@@ -1,6 +1,6 @@
 'use client'
 import { startAuthentication } from '@simplewebauthn/browser'
-import { ArrowRight, ScanFace } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, ScanFace } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, useApp } from '@/lib/client/app'
 import { OWNER } from '@/lib/client/greeting'
@@ -20,6 +20,7 @@ export function SignIn() {
   const [code, setCode] = useState('')
   const [said, setSaid] = useState('')
   const [mood, setMood] = useState<Mood>('idle')
+  const [shown, setShown] = useState(false)
   const [busy, setBusy] = useState(false)
   const [part, setPart] = useState('morning')
   const kim = useRef<KimHandle>(null)
@@ -33,8 +34,7 @@ export function SignIn() {
     if (r?.ok) return welcome()
     const body = await r?.json().catch(() => null)
     setMood('skeptical')
-    setCode('')
-    setSaid(!r ? 'Không có mạng. Thử lại nhé.' : body?.error === 'locked' ? `Sai nhiều lần quá. Đợi tới ${clock(body.until)} rồi thử lại.` : r.status === 401 ? 'Mật mã chưa đúng. Kim đang nhìn đấy.' : 'Máy chủ gặp trục trặc, không phải do mật mã. Tải lại trang rồi thử nhé.')
+    setSaid(!r ? 'Không có mạng. Thử lại nhé.' : body?.error === 'locked' ? `Sai nhiều lần quá. Đợi tới ${clock(body.until)} rồi thử lại.` : r.status === 401 ? 'Mật mã chưa đúng. Chạm vào con mắt để xem lại chữ vừa gõ.' : 'Máy chủ gặp trục trặc, không phải do mật mã. Tải lại trang rồi thử nhé.')
   }
   const face = async () => {
     try {
@@ -58,7 +58,8 @@ export function SignIn() {
             {gate.passkey && <button type="button" className="btn btn-wide" onClick={face}><ScanFace />Mở bằng khuôn mặt hoặc vân tay</button>}
             <input type="text" name="username" autoComplete="username" value="kimkim" readOnly hidden />
             <div className="passcode">
-              <input type="password" autoComplete="current-password" aria-label="Mật mã" placeholder="Mật mã" value={code} onChange={(e) => { setCode(e.target.value); setMood(e.target.value ? 'curious' : 'idle') }} />
+              <input type={shown ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Mật mã" placeholder="Mật mã" value={code} onChange={(e) => { setCode(e.target.value); setMood(e.target.value ? 'curious' : 'idle') }} />
+              <button type="button" className="icon" aria-label={shown ? 'Che mật mã' : 'Xem mật mã'} aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</button>
               <button className="go" aria-label="Mở cửa" disabled={!code || busy}><ArrowRight /></button>
             </div>
           </div>
