@@ -1,5 +1,10 @@
 # Thay đổi
 
+## 4.1.2 (30/12/2026)
+
+- Khung app đứng yên trên iPhone. Trước đây sau khi gõ chữ, iOS đẩy cả trang lên rồi không trả về, nên phần đầu chui dưới đồng hồ và hở một khoảng ở đáy. Nay trang tự về đúng chỗ khi bàn phím đóng, khi quay lại app, và ngón tay chỉ kéo được những danh sách thật sự cuộn (`lib/client/frame.ts`).
+- Icon app và favicon mới: Kim quấn khăn, đội vịt vàng, trên nền xanh dương.
+
 ## 4.1.1 (30/12/2026)
 
 - Kim nói lại đúng giọng gốc: thân thiện, xưng mình, nhẹ nhàng khi chưa làm được, không cộc hay kiêu. Các câu có sẵn trong app cũng đổi theo.

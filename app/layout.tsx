@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: 'Trợ lý riêng của San San',
   applicationName: 'KimKim',
   robots: { index: false, follow: false },
-  icons: { icon: [{ url: '/favicon.ico', sizes: '48x48' }, { url: '/icons/kimkim-32.png', sizes: '32x32' }, { url: '/icons/kimkim-192.png', sizes: '192x192' }], apple: '/icons/kimkim-180.png' },
+  icons: { icon: [{ url: '/favicon.ico?v=2', sizes: '48x48' }, { url: '/icons/kimkim-32.png?v=2', sizes: '32x32' }, { url: '/icons/kimkim-192.png?v=2', sizes: '192x192' }], apple: '/icons/kimkim-180.png?v=2' },
   appleWebApp: {
     capable: true, title: 'KimKim', statusBarStyle: 'black-translucent',
     startupImage: SPLASH.map(([w, h, s]) => ({ url: `/splash/${w}x${h}@${s}.png`, media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${s}) and (orientation: portrait)` })),

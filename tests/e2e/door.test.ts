@@ -36,6 +36,50 @@ it('gives nothing to a visitor who is not signed in', async () => {
 it('refuses writes that come from another site', async () => {
   for (const origin of ['https://evil.example', 'null']) expect((await app.call('/api/workspace', { method: 'POST', body: '[]', headers: { origin } })).status).toBe(403)
 })
+/** The home-screen iPhone of the bug report: 428 by 926, and a page iOS forgot to slide back after the keyboard. */
+it('stays still when the phone leaves the page shifted after typing', async () => {
+  const p = await app.page({ viewport: { width: 428, height: 926 } })
+  await p.addInitScript(() => {
+    const v = Object.assign(new EventTarget(), { width: 428, height: 926, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { value: v })
+    Object.defineProperty(navigator, 'standalone', { value: true })
+  })
+  await p.reload()
+  await p.waitForSelector('.composer')
+  const frame = () => p.evaluate(() => { const r = document.querySelector('.app')!.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), window.scrollY] })
+  /** Makes the page tall enough to be pushed up, the way iOS does whatever our styles say. */
+  const push = (px: number) => p.evaluate((y) => {
+    document.querySelector('.app')!.parentElement!.insertAdjacentHTML('beforeend', '<i id="tall" style="position:absolute;top:0;height:1400px;width:1px"></i>')
+    document.documentElement.style.minHeight = '1400px'
+    window.scrollTo(0, y)
+    document.body.scrollTop = y
+  }, px)
+  const keyboard = (open: boolean) => p.evaluate((o) => { const v = window.visualViewport as any; v.height = o ? 560 : 926; v.offsetTop = o ? 67 : 0; v.dispatchEvent(new Event('resize')); v.dispatchEvent(new Event('scroll')) }, open)
+  expect(await frame()).toEqual([0, 926, 0])
+  await p.focus('.composer textarea')
+  await keyboard(true)
+  await p.waitForFunction(() => document.documentElement.hasAttribute('data-keyboard'))
+  expect((await frame())[1]).toBe(560)
+  await keyboard(false)
+  await push(67)
+  await p.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await p.waitForTimeout(1100)
+  expect(await frame()).toEqual([0, 926, 0])
+  expect(await p.evaluate(() => document.body.scrollTop)).toBe(0)
+  // A finger on a part that does not scroll must not drag the page; a list that scrolls must still move.
+  await p.goto(app.base + '/settings')
+  await p.waitForSelector('.page h1')
+  const held = (sel: string) => p.evaluate((q) => {
+    const el = document.querySelector(q)!
+    const at = (y: number) => [new Touch({ identifier: 1, target: el, clientX: 50, clientY: y })]
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: at(300), bubbles: true }))
+    return !el.dispatchEvent(new TouchEvent('touchmove', { touches: at(280), bubbles: true, cancelable: true }))
+  }, sel)
+  expect(await held('.top-title')).toBe(true)
+  expect(await held('.page h1')).toBe(false)
+  expect(p.errors).toEqual([])
+  await p.context().close()
+})
 it('sends protective headers', async () => {
   const h = (await fetch(app.base)).headers
   expect(h.get('content-security-policy')).toContain("frame-ancestors 'none'")

@@ -2,6 +2,7 @@
 import { Menu, SquarePen, EyeOff } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { AppProvider, useApp } from '@/lib/client/app'
+import { holdStill } from '@/lib/client/frame'
 import { uid } from '@/lib/shared/types'
 import { ChatPage } from '../chat/ChatPage'
 import { Kim } from '../kim/Kim'
@@ -26,31 +27,13 @@ function Shell() {
   const start = useCallback(() => { setFresh(uid()); go('/') }, [go])
   useEffect(() => setFresh(uid()), [space])
 
-  // iOS keeps the page tall behind its keyboard; follow the part you can really see.
-  useEffect(() => {
-    const v = window.visualViewport
-    if (!v) return
-    const fit = () => {
-      const s = document.documentElement.style
-      const keyboard = window.innerHeight - v.height > 120
-      // Opened from the home screen, iOS reports a height without the status bar although the page is drawn under it.
-      const missing = window.screen.height - v.height
-      const full = !keyboard && (navigator as { standalone?: boolean }).standalone && innerHeight > innerWidth && missing > 0 && missing < 70
-      s.setProperty('--app-h', (full ? window.screen.height : v.height) + 'px')
-      s.setProperty('--app-y', v.offsetTop + 'px')
-      document.documentElement.toggleAttribute('data-keyboard', keyboard)
-    }
-    fit()
-    v.addEventListener('resize', fit)
-    v.addEventListener('scroll', fit)
-    return () => { v.removeEventListener('resize', fit); v.removeEventListener('scroll', fit) }
-  }, [])
+  useEffect(holdStill, [])
   useEffect(() => {
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
       void navigator.serviceWorker.register('/sw.js').then(async () => {
         // The first visit loads its code before the worker exists; keep that too, so offline works from day one.
         const used = performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith('/_next/static/'))
-        const shelf = await caches.open('kim-shell-6')
+        const shelf = await caches.open('kim-shell-7')
         for (const u of new Set(used.map((x) => x.pathname + x.search))) if (!(await shelf.match(u))) await shelf.add(u).catch(() => {})
       }).catch(() => {})
     }

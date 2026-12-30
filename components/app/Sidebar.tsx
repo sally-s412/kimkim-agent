@@ -46,7 +46,7 @@ export function Sidebar({ onNew, current }: { onNew(): void; current?: string })
       onTouchEnd={(e) => { if (drag.current !== null && drag.current - e.changedTouches[0].clientX > 70) setDrawer(false); drag.current = null }}
     >
       <div className="side-top">
-        <button className="brand" onClick={onNew}><img src="/icons/kimkim-192.png" alt="" width={30} height={30} />KimKim</button>
+        <button className="brand" onClick={onNew}><img src="/icons/kimkim-192.png?v=2" alt="" width={30} height={30} />KimKim</button>
         <button className="icon" onClick={() => { setDrawer(false); setPalette(true) }} aria-label="Tìm kiếm"><Search /></button>
       </div>
       <div className="seg" role="radiogroup" aria-label="Không gian">
