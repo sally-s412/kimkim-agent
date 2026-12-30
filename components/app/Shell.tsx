@@ -46,7 +46,7 @@ function Shell() {
       void navigator.serviceWorker.register('/sw.js').then(async () => {
         // The first visit loads its code before the worker exists; keep that too, so offline works from day one.
         const used = performance.getEntriesByType('resource').map((r) => new URL(r.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith('/_next/static/'))
-        const shelf = await caches.open('kim-shell-4')
+        const shelf = await caches.open('kim-shell-6')
         for (const u of new Set(used.map((x) => x.pathname + x.search))) if (!(await shelf.match(u))) await shelf.add(u).catch(() => {})
       }).catch(() => {})
     }

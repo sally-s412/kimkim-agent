@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { cookie, guard, json, signedIn } from '@/lib/server/auth'
-import { aiBase, aiKey, forgetKey, quota, saveKey, setAllowTraining } from '@/lib/server/free-models'
+import { aiBase, aiKey, forgetKey, modelList, quota, saveKey, setAllowTraining } from '@/lib/server/free-models'
 import { open, seal } from '@/lib/server/vault'
 
 /** Connects Kim to the owner's free OpenRouter account, once, for every device. */
@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
   if (!q.has('code') && !q.has('error')) {
     const no = await guard(req)
     if (no) return no
+    if (q.has('models')) return modelList().then((m) => json(m), () => json({ error: 'unverified' }, 503))
     const k = await aiKey().catch(() => null)
     if (!q.has('check')) return json({ connected: !!k, source: k?.source, allowTraining: !!k?.allowTraining })
     return json({ connected: !!k, source: k?.source, allowTraining: !!k?.allowTraining, quota: k ? await quota() : null })

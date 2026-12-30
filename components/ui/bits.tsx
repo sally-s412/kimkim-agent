@@ -5,13 +5,23 @@ import { useApp } from '@/lib/client/app'
 import { KimPose, type Pose } from '../kim/Kim'
 
 /** Rises from the bottom on a phone, sits in the middle on a computer. Native dialog: focus and Escape just work. */
-export function Sheet({ title, onClose, children, tall }: { title: string; onClose(): void; children: ReactNode; tall?: boolean }) {
+export function Sheet({ title, onClose, children, tall, at }: { title: string; onClose(): void; children: ReactNode; tall?: boolean; at?: DOMRect }) {
   const ref = useRef<HTMLDialogElement>(null)
   const start = useRef<number | null>(null)
   useEffect(() => {
     const d = ref.current!
     if (!d.open) d.showModal()
+    if (at) {
+      // On a computer a menu opens beside its button, on whichever side has more room.
+      const up = at.top > innerHeight - at.bottom
+      const s = d.style
+      s.setProperty('--x', Math.max(12, at.left > innerWidth / 2 ? at.right - 380 : at.left) + 'px')
+      s.setProperty('--y', up ? 'auto' : at.bottom + 8 + 'px')
+      s.setProperty('--y2', up ? innerHeight - at.top + 8 + 'px' : 'auto')
+      s.setProperty('--room', (up ? at.top : innerHeight - at.bottom) - 24 + 'px')
+    }
     return () => d.close()
+    // eslint-disable-next-line
   }, [])
   const drag = (y: number) => {
     if (start.current === null) return
@@ -26,7 +36,7 @@ export function Sheet({ title, onClose, children, tall }: { title: string; onClo
   }
   return (
     <dialog
-      ref={ref} className={'sheet' + (tall ? ' sheet-tall' : '')} aria-label={title}
+      ref={ref} className={'sheet' + (tall ? ' sheet-tall' : '') + (at ? ' sheet-menu' : '')} aria-label={title}
       onCancel={(e) => { e.preventDefault(); onClose() }}
       onClick={(e) => e.target === ref.current && onClose()}
     >

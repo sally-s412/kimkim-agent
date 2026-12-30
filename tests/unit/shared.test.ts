@@ -5,7 +5,7 @@ import { recall } from '@/lib/shared/recall'
 import { emptyWorkspace, type Memory, type Task } from '@/lib/shared/types'
 import { calendarFile } from '@/lib/client/calendar'
 import { quickCommand } from '@/lib/server/quick'
-import { choose, isFree } from '@/lib/server/free-models'
+import { choose, isFree, levels, thinking } from '@/lib/server/free-models'
 import { fromLegacy, legacyMessages } from '@/lib/server/workspace'
 
 const now = Date.parse('2026-12-30T03:00:00Z') // 10:00 in Vietnam
@@ -117,5 +117,20 @@ describe('moving from version 3', () => {
     expect(ws.chats[0]).toMatchObject({ id: 'c', title: 'Chào', legacy: true })
     expect(ws.approvals[0]).toMatchObject({ kind: 'email', state: 'waiting', subject: 'S' })
     expect(legacyMessages(old.data.chats[0].messages).map((m) => m.role)).toEqual(['user', 'assistant'])
+  })
+})
+
+describe('thinking levels', () => {
+  const m = (reasoning: unknown) => ({ id: 'a/b:free', pricing: {}, reasoning }) as never
+  it('only offers and sends what a model accepts', () => {
+    const glm = m({ mandatory: true, supported_efforts: ['max', 'high', 'low'] })
+    expect(levels(glm)).toEqual(['low', 'high'])
+    expect(thinking(glm, 'medium')).toEqual({ effort: 'high' })
+    const ultra = m({ mandatory: false, supported_efforts: ['high', 'medium', 'none'] })
+    expect(levels(ultra)).toEqual(['low', 'medium', 'high'])
+    expect(thinking(ultra, 'low')).toEqual({ effort: 'none' })
+    expect(thinking(m({ mandatory: false }), 'high')).toEqual({ enabled: true })
+    expect(levels(m({ mandatory: true }))).toEqual([])
+    expect(levels(m(null))).toEqual([])
   })
 })

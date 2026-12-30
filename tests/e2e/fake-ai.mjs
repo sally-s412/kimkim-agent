@@ -1,7 +1,9 @@
 // Speaks the same protocol as OpenRouter, for tests only. Behaviour is chosen by words in the question.
 import http from 'node:http'
 const free = { prompt: '0', completion: '0', request: '0' }
-const model = (id, image) => ({ id, pricing: free, supported_parameters: ['tools'], architecture: { input_modalities: image ? ['text', 'image'] : ['text'] } })
+const THINK = { 'z-ai/glm-5.3:free': { mandatory: true, supported_efforts: ['max', 'high', 'low'] }, 'google/gemma-4-31b-it:free': { mandatory: false } }
+const NAMES = { 'z-ai/glm-5.3:free': 'Z.ai: GLM 5.3 (free)', 'google/gemma-4-31b-it:free': 'Google: Gemma 4 31B (free)' }
+const model = (id, image) => ({ id, name: NAMES[id], reasoning: THINK[id] ?? null, pricing: free, supported_parameters: ['tools'], architecture: { input_modalities: image ? ['text', 'image'] : ['text'] } })
 let used = 3
 let paid = false
 const seen = []
@@ -27,7 +29,7 @@ export const server = http.createServer(async (req, res) => {
   const q = typeof lastUser === 'string' ? lastUser : lastUser.map((p) => p.text ?? '').join(' ')
   const after = body.messages.at(-1).role === 'tool'
   if (/hết lượt/.test(q) && !globalThis.quotaOver) return json({ error: { code: 429, message: 'Rate limit exceeded: free-models-per-day' } }, 429)
-  if (/đông quá/.test(q)) return json({ error: { code: 429, message: 'Provider returned error' } }, 429)
+  if ((/đông quá/.test(q)) || (/GLM bận/.test(q) && body.model.startsWith('z-ai/'))) return json({ error: { code: 429, message: 'Provider returned error' } }, 429)
   res.writeHead(200, { 'content-type': 'text/event-stream' })
   const send = (delta, finish = null) => res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`)
   const say = async (t, ms = 14) => { for (const w of t.match(/\S+\s*/g)) { if (res.destroyed) return; send({ content: w }); await wait(ms) } }

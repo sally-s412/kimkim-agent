@@ -29,7 +29,7 @@ Gói Hobby cho khoảng 2.000 lần ghi/liệt kê Blob mỗi tháng, nên mỗi
 
 1. `POST /api/chat` nhận tin nhắn mới và `afterId` (tin nhắn đứng trước). Lịch sử lấy từ máy chủ, không tin trình duyệt.
 2. Lệnh rõ ràng ("thêm việc…", "hôm nay cần làm gì") chạy ngay bằng mã, không tốn lượt AI.
-3. Chọn mô hình đã xác minh miễn phí, tối đa hai nhóm dự phòng.
+3. Chọn mô hình đã xác minh miễn phí, tối đa hai nhóm dự phòng. Mô hình chủ chọn được gọi trước và gọi một mình; nếu nó bận hoặc không còn trong danh sách miễn phí thì dùng nhóm dự phòng. Mức suy nghĩ được đổi sang mức mô hình đó chấp nhận (`thinking` trong `lib/server/free-models.ts`). Plugin bị tắt thì công cụ của nó không được gửi đi. Các lựa chọn khai báo ở `lib/shared/choice.ts` và lưu trong `settings`.
 4. Chỉ gửi kèm hồ sơ cơ bản và những trí nhớ có từ trùng với câu hỏi (`recall`).
 5. Công cụ chỉ trả kết quả **sau khi** đã lưu xong, nên thẻ trên màn hình luôn là dữ liệu thật.
 6. Rời trang hay mất mạng, máy chủ vẫn viết nốt và lưu. Bấm Dừng thì phần đang thấy là phần được giữ.

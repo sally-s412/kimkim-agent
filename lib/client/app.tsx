@@ -199,6 +199,9 @@ function useAppState() {
 
   /* ---------- conversations keep running while you look elsewhere ---------- */
   const chats = useRef(new Map<string, KimChat>())
+  /** Read when a message leaves, so a change in the menu counts from the very next one. */
+  const settings = useRef<Partial<Record<Space, Workspace['settings']>>>({})
+  for (const s of ['personal', 'work'] as const) settings.current[s] = spaces[s]?.settings
   const chatFor = useCallback(
     (id: string, messages: KimMessage[] = [], temporary = false): KimChat => {
       const old = chats.current.get(id)
@@ -230,11 +233,13 @@ function useAppState() {
             const at = all.findLastIndex((m) => m.role === 'user')
             const message = all[at]
             chat.run = uid()
+            const { model = '', effort = 'low', style = 'natural', off = [] } = settings.current[s] ?? {}
             return {
               body: {
                 space: s,
                 chatId: id,
                 run: chat.run,
+                choice: { model, effort, style, off },
                 message: { id: message.id, role: 'user', parts: message.parts },
                 afterId: all.slice(0, at).findLast((m) => m.role === 'assistant')?.id ?? null,
                 ...(temporary ? { temporary: all.slice(0, at).slice(-40).map((m) => ({ id: m.id, role: m.role, text: textOf(m).slice(0, 24_000) })) } : {}),

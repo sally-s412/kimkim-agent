@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { effortSchema, modelSchema, pluginSchema, styleSchema } from './choice'
 import type { Activity, Workspace } from './types'
 import { uid } from './types'
 
@@ -32,7 +33,7 @@ export const opSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('chat.put'), id, title: z.string().trim().min(1).max(100), at: z.number() }),
   z.object({ op: z.literal('chat.patch'), id, title: z.string().trim().min(1).max(100).optional(), pinned: z.boolean().optional(), archived: z.boolean().optional() }),
   z.object({ op: z.literal('chat.remove'), id }),
-  z.object({ op: z.literal('settings'), memory: z.boolean().optional(), readAloud: z.boolean().optional() }),
+  z.object({ op: z.literal('settings'), memory: z.boolean().optional(), readAloud: z.boolean().optional(), model: modelSchema.optional(), effort: effortSchema.optional(), style: styleSchema.optional(), off: z.array(pluginSchema).max(3).optional() }),
   z.object({ op: z.literal('approval.put'), approval: approvalSchema }),
   z.object({ op: z.literal('approval.resolve'), id, approve: z.boolean(), at: z.number() }),
   z.object({ op: z.literal('activity.add'), title: z.string().max(300), detail: z.string().max(600).optional(), state, chatId: id.optional(), at: z.number(), id }),
@@ -77,7 +78,7 @@ export function applyOp(ws: Workspace, op: Op): Workspace {
     case 'settings':
       return {
         ...ws,
-        settings: { memory: op.memory ?? ws.settings.memory, readAloud: op.readAloud ?? ws.settings.readAloud },
+        settings: { ...ws.settings, ...Object.fromEntries(Object.entries(op).filter(([k, v]) => k !== 'op' && v !== undefined)) },
       }
     case 'approval.put':
       return { ...ws, approvals: upsert(ws.approvals, op.approval).slice(0, 200) }

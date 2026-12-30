@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai'
+import type { Effort, Plugin, Style } from './choice'
 
 export type Space = 'personal' | 'work'
 export const SPACES: Record<Space, string> = { personal: 'Cá nhân', work: 'Công việc' }
@@ -84,6 +85,11 @@ export type Settings = {
   memory: boolean
   /** Read every reply aloud */
   readAloud: boolean
+  /** Picked in the chat box; unset means Kim's own default. */
+  model?: string
+  effort?: Effort
+  style?: Style
+  off?: Plugin[]
 }
 
 export type Workspace = {
@@ -113,6 +119,8 @@ export type KimMeta = {
   /** texts of the memories used for this reply */
   remembered?: string[]
   finish?: string
+  /** the model that really answered */
+  model?: string
   local?: boolean
 }
 export type KimMessage = UIMessage<KimMeta, { doc: DocPart }>

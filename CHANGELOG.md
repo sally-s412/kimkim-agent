@@ -1,5 +1,13 @@
 # Thay đổi
 
+## 4.1.0 (30/12/2026)
+
+- **Icon ứng dụng và favicon** là gương mặt KimKim, kể cả `favicon.ico`.
+- **Khung chat** hai tầng: ô nhập ở trên, thanh công cụ ở dưới.
+- **Menu mô hình**: chọn trong các mô hình miễn phí đã xác minh hoặc để Kim tự chọn, chọn mức suy nghĩ, xem số lượt còn lại. Tên mô hình trả lời hiện dưới mỗi câu.
+- **Menu dấu cộng**: tệp, ảnh, chụp; bật tắt plugin Lịch và việc, Trí nhớ, Soạn email; phong cách trả lời.
+- **Trang chủ và thanh bên** sắp lại; mục tài khoản nằm cuối thanh bên.
+
 ## 4.0.0 (31/12/2026)
 
 Làm lại toàn bộ.

@@ -5,15 +5,16 @@ import {
 import { after } from 'next/server'
 import { z } from 'zod'
 import { guard, json } from '@/lib/server/auth'
-import { kimModel, troubleOf } from '@/lib/server/free-models'
+import { answeredBy, kimModel, troubleOf } from '@/lib/server/free-models'
 import { quickCommand } from '@/lib/server/quick'
 import { instructions, kimTools, type ListOut, type TasksOut } from '@/lib/server/tools'
 import { loadChat, loadWorkspace, mutate, readFile, updateChat } from '@/lib/server/workspace'
+import { effortSchema, modelSchema, pluginSchema, styleSchema } from '@/lib/shared/choice'
 import { day } from '@/lib/shared/dates'
 import { recall } from '@/lib/shared/recall'
 import { uid, type KimMessage, type Space } from '@/lib/shared/types'
 
-export const maxDuration = 120
+export const maxDuration = 300
 
 const text = z.object({ type: z.literal('text'), text: z.string().max(24_000) })
 const doc = z.object({
@@ -36,6 +37,7 @@ const body = z.object({
   message: userMessage,
   /** Everything after this message is replaced; null means the very start. */
   afterId: z.string().max(100).nullable(),
+  choice: z.object({ model: modelSchema.default(''), effort: effortSchema.default('low'), style: styleSchema.default('natural'), off: z.array(pluginSchema).max(3).default([]) }).default({ model: '', effort: 'low', style: 'natural', off: [] }),
   /** Temporary chats are never stored, so the client carries the history. */
   temporary: z.array(z.object({ id: z.string().max(100), role: z.enum(['user', 'assistant']), text: z.string().max(24_000) })).max(40).optional(),
 })
@@ -84,7 +86,7 @@ export async function POST(req: Request) {
   if (no) return no
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ error: 'length' }, 400)
-  const { space, chatId, afterId, temporary, run } = parsed.data
+  const { space, chatId, afterId, temporary, run, choice } = parsed.data
   const message: KimMessage = { ...parsed.data.message, metadata: { at: Date.now() } }
 
   let before: KimMessage[]
@@ -131,7 +133,7 @@ export async function POST(req: Request) {
 
   const tools = kimTools(space, chatId)
   const question = plain(message)
-  const quick = temporary || message.parts.some((p) => p.type !== 'text') ? null : quickCommand(question, day())
+  const quick = temporary || choice.off.includes('tasks') || message.parts.some((p) => p.type !== 'text') ? null : quickCommand(question, day())
   if (quick) {
     return respond(
       createUIMessageStream<KimMessage>({
@@ -165,18 +167,24 @@ export async function POST(req: Request) {
 
   try {
     const vision = messages.slice(-5).some((m) => m.parts.some((p) => p.type === 'file'))
-    const [model, { ws }] = await Promise.all([kimModel(vision), loadWorkspace(space)])
+    const [model, { ws }] = await Promise.all([kimModel(vision, choice.model, choice.effort), loadWorkspace(space)])
     if (!model) {
       settle()
       return json({ error: 'connect' }, 409)
     }
-    const used = temporary || !ws.settings.memory ? [] : recall(ws.memories, question)
-    const active = temporary ? undefined : ws.settings.memory ? tools : { ...tools, remember: undefined!, forget: undefined! }
+    const memory = ws.settings.memory && !choice.off.includes('memory')
+    const used = temporary || !memory ? [] : recall(ws.memories, question)
+    const { add_tasks, list_tasks, update_task, remove_tasks, draft_email, remember, forget } = tools
+    const active = {
+      ...(choice.off.includes('tasks') ? {} : { add_tasks, list_tasks, update_task, remove_tasks }),
+      ...(choice.off.includes('email') ? {} : { draft_email }),
+      ...(memory ? { remember, forget } : {}),
+    }
     const result = streamText({
       model,
-      instructions: instructions(space as Space, used, ws.settings.memory, !!temporary),
+      instructions: instructions(space as Space, used, memory, !!temporary, choice),
       messages: await forModel(messages),
-      tools: active && (Object.fromEntries(Object.entries(active).filter(([, t]) => t)) as typeof tools),
+      tools: temporary || !Object.keys(active).length ? undefined : (active as typeof tools),
       // One request answers most turns: stop as soon as Kim has both acted and spoken.
       stopWhen: [
         isStepCount(5),
@@ -186,10 +194,11 @@ export async function POST(req: Request) {
             s.toolResults.every((r) => !((r.output as TasksOut)?.clashes?.length)) && s.toolResults.length === s.toolCalls.length
         },
       ],
-      maxOutputTokens: 4000,
+      // Thinking counts towards the reply, so a careful answer needs more room.
+      maxOutputTokens: { low: 4000, medium: 10_000, high: 16_000 }[choice.effort],
       maxRetries: 0,
       experimental_transform: smoothStream({ delayInMs: 12 }),
-      timeout: { totalMs: 110_000 },
+      timeout: { totalMs: 270_000 },
     })
     return respond(
       toUIMessageStream<typeof tools, KimMessage>({
@@ -200,6 +209,8 @@ export async function POST(req: Request) {
         messageMetadata: ({ part }) =>
           part.type === 'start'
             ? { at: Date.now(), ...(used.length ? { remembered: used.map((m) => m.text) } : {}) }
+            : part.type === 'finish-step'
+              ? { model: answeredBy(part.response.modelId) }
             : part.type === 'finish'
               ? { finish: part.finishReason }
               : undefined,

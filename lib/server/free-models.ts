@@ -1,6 +1,7 @@
 import 'server-only'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { APICallError, type LanguageModel } from 'ai'
+import { modelName, type Effort, type ModelInfo } from '../shared/choice'
 import { readJson, root, store, writeJson } from './store'
 import { open, seal } from './vault'
 
@@ -42,6 +43,9 @@ export async function aiKey(): Promise<{ key: string; source: 'server' | 'accoun
 /* ---------- proof that a model costs nothing ---------- */
 export type CatalogModel = {
   id: string
+  name?: string
+  /** Which thinking levels the model accepts; sending another one can be refused. */
+  reasoning?: { mandatory?: boolean; supported_efforts?: string[] | null } | null
   pricing: Record<string, unknown>
   supported_parameters?: string[]
   architecture?: { input_modalities?: string[]; output_modalities?: string[] }
@@ -76,6 +80,35 @@ export function choose(models: CatalogModel[], vision: boolean): string[] {
 }
 export class NotVerified extends Error {}
 let catalog: { at: number; models: CatalogModel[] } | null = null
+type Thinking = { effort?: string; enabled?: boolean }
+const WANT: Record<Effort, string[]> = { low: ['low', 'minimal', 'none', 'medium', 'high'], medium: ['medium', 'high', 'low'], high: ['high', 'xhigh', 'max', 'medium'] }
+/** The owner's level in the words this model understands. */
+export function thinking(m: CatalogModel | undefined, level: Effort): Thinking {
+  const r = m?.reasoning
+  if (!r) return {}
+  if (r.supported_efforts === null) return { effort: level }
+  if (r.supported_efforts) {
+    const effort = WANT[level].find((e) => r.supported_efforts!.includes(e) && !(e === 'none' && r.mandatory))
+    return effort ? { effort } : {}
+  }
+  return r.mandatory ? {} : { enabled: level !== 'low' }
+}
+const same = (a: Thinking, b: Thinking) => a.effort === b.effort && a.enabled === b.enabled
+/** Only the levels that make a real difference for this model. */
+export function levels(m: CatalogModel | undefined): Effort[] {
+  const kept: Effort[] = []
+  for (const l of ['low', 'high', 'medium'] as const) if (!kept.some((k) => same(thinking(m, k), thinking(m, l)))) kept.push(l)
+  return kept.length < 2 ? [] : (['low', 'medium', 'high'] as const).filter((l) => kept.includes(l))
+}
+const nameOf = (m: CatalogModel | undefined, id: string) => m?.name?.replace(/^[^:]+:\s*/, '').replace(/\s*\(free\)\s*$/i, '').trim() || modelName(id)
+export async function modelList(): Promise<ModelInfo[]> {
+  const ids = (await verifiedModels(false)).filter((i) => i !== 'openrouter/free')
+  return ids.map((id) => {
+    const m = catalog?.models.find((x) => x.id === id)
+    return { id, name: nameOf(m, id), maker: m?.name?.match(/^([^:]+):/)?.[1] ?? '', vision: !!m?.architecture?.input_modalities?.includes('image'), levels: levels(m) }
+  })
+}
+export const answeredBy = (id: string) => nameOf(catalog?.models.find((m) => m.id === id), id)
 async function verifiedModels(vision: boolean) {
   if (!catalog || Date.now() - catalog.at > 6 * 3_600_000) {
     try {
@@ -94,7 +127,7 @@ async function verifiedModels(vision: boolean) {
 }
 
 /* ---------- the model Kim talks through ---------- */
-function group(key: string, ids: string[], allowTraining: boolean) {
+function group(key: string, ids: string[], allowTraining: boolean, think: Thinking) {
   const provider = createOpenAICompatible({
     name: 'openrouter',
     baseURL: base(),
@@ -104,7 +137,7 @@ function group(key: string, ids: string[], allowTraining: boolean) {
       ...body,
       model: ids[0],
       models: ids,
-      reasoning: { exclude: true, effort: 'low' },
+      reasoning: { exclude: true, ...think },
       // Second lock, enforced by OpenRouter itself: refuse any endpoint above zero.
       provider: {
         max_price: { prompt: 0, completion: 0, request: 0, image: 0 },
@@ -116,14 +149,19 @@ function group(key: string, ids: string[], allowTraining: boolean) {
 }
 type V4 = ReturnType<typeof group>
 /** Tries the next group of free models only when nothing has been said yet. */
-export async function kimModel(vision: boolean): Promise<LanguageModel | null> {
+export async function kimModel(vision: boolean, pick = '', level: Effort = 'low'): Promise<LanguageModel | null> {
   const k = await aiKey()
   if (!k) return null
   const ids = await verifiedModels(vision)
   const last = ids.includes('openrouter/free') ? ['openrouter/free'] : []
   const named = ids.filter((i) => i !== 'openrouter/free')
-  const groups = [named.slice(0, 3), [...named.slice(3, 5), ...last]].filter((g) => g.length)
-  const models = groups.map((g) => group(k.key, g, k.allowTraining))
+  const how = (id: string) => thinking(catalog?.models.find((m) => m.id === id), level)
+  const alike = (list: string[], n: number) => list.filter((id) => same(how(id), how(list[0]))).slice(0, n)
+  // A picked model goes first and alone. It must still be on today's verified free list; the rest only step in if it cannot answer.
+  const lead = pick && named.includes(pick) ? [pick] : alike(named, 3)
+  const rest = alike(named.filter((i) => !lead.includes(i)), 3)
+  const groups = [lead, [...rest.slice(0, 3 - last.length), ...last]].filter((g) => g.length)
+  const models = groups.map((g) => group(k.key, g, k.allowTraining, how(g[0])))
   const first = models[0]
   const attempt = async <T>(run: (m: V4) => PromiseLike<T>): Promise<T> => {
     for (let i = 0; ; i++) {

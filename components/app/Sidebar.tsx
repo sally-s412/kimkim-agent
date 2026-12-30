@@ -14,7 +14,7 @@ export const PAGES = [
 ] as const
 
 export function Sidebar({ onNew, current }: { onNew(): void; current?: string }) {
-  const { ws, path, go, space, setSpace, drawer, setDrawer, setPalette } = useApp()
+  const { ws, path, go, space, setSpace, drawer, setDrawer, setPalette, ai } = useApp()
   const [archive, setArchive] = useState(false)
   const [menu, setMenu] = useState<ChatInfo | null>(null)
   const ref = useRef<HTMLElement>(null)
@@ -46,15 +46,15 @@ export function Sidebar({ onNew, current }: { onNew(): void; current?: string })
       onTouchEnd={(e) => { if (drag.current !== null && drag.current - e.changedTouches[0].clientX > 70) setDrawer(false); drag.current = null }}
     >
       <div className="side-top">
-        <button className="brand" onClick={onNew}>KimKim</button>
+        <button className="brand" onClick={onNew}><img src="/icons/kimkim-192.png" alt="" width={30} height={30} />KimKim</button>
         <button className="icon" onClick={() => { setDrawer(false); setPalette(true) }} aria-label="Tìm kiếm"><Search /></button>
-        <button className="icon" onClick={() => { setDrawer(false); onNew() }} aria-label="Cuộc trò chuyện mới"><SquarePen /></button>
       </div>
       <div className="seg" role="radiogroup" aria-label="Không gian">
         {(Object.keys(SPACES) as Space[]).map((s) => <button key={s} role="radio" aria-checked={space === s} onClick={() => { if (s !== space) { setSpace(s); if (path.startsWith('/c/')) go('/') } }}>{SPACES[s]}</button>)}
       </div>
       <nav>
-        {PAGES.map(([to, label, Icon]) => (
+        <button onClick={() => { setDrawer(false); onNew() }}><SquarePen />Cuộc trò chuyện mới</button>
+        {PAGES.filter(([to]) => to !== '/settings').map(([to, label, Icon]) => (
           <button key={to} aria-current={path === to ? 'page' : undefined} onClick={() => go(to)}><Icon />{label}{to === '/activity' && waiting > 0 && <b className="badge" aria-label={`${waiting} việc chờ duyệt`}>{waiting}</b>}</button>
         ))}
       </nav>
@@ -74,6 +74,9 @@ export function Sidebar({ onNew, current }: { onNew(): void; current?: string })
         ))}
         {(archived > 0 || archive) && <button className="link" onClick={() => setArchive(!archive)}><Archive />{archive ? 'Quay lại' : `Đã lưu trữ (${archived})`}</button>}
       </div>
+      <button className="me" aria-current={path === '/settings' ? 'page' : undefined} onClick={() => go('/settings')} aria-label="Cài đặt">
+        <i>S</i><span><b>San San</b><small>{!ai?.connected ? 'Chưa kết nối AI' : ai.quota?.ok && ai.quota.remaining !== null ? `Còn ${ai.quota.remaining} lượt hôm nay` : 'Miễn phí'}</small></span><Settings2 />
+      </button>
       {menu && <ChatMenu chat={menu} onClose={() => setMenu(null)} />}
     </aside>
   )

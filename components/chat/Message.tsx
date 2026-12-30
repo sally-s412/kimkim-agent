@@ -92,6 +92,7 @@ export const Message = memo(function Message({ message: m, live, last, locked, r
           {text && <button className="icon" onClick={() => onRead(m)} aria-label={reading ? 'Dừng đọc' : 'Đọc to'} aria-pressed={reading}>{reading ? <Square /> : <Volume2 />}</button>}
           {last && !locked && <button className="icon" onClick={onAgain} aria-label="Trả lời lại"><RotateCcw /></button>}
           {used && used.length > 0 && <Used texts={used} />}
+          {m.metadata?.model && <small className="by">{m.metadata.model}</small>}
         </div>
       )}
     </article>

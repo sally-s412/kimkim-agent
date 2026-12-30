@@ -244,13 +244,13 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
   const asleep = empty && part === 'night' && !focused && !value && !flash
   return (
     <section
-      className={'chat' + (empty ? ' chat-home' : '') + (focused ? ' chat-typing' : '')} data-part={part}
+      className={'chat' + (empty ? ' chat-home studio' : '') + (focused ? ' chat-typing' : '')} data-part={part}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrop(true) } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(false) }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDrop(false); composer.current?.add(e.dataTransfer.files) } }}
     >
       {empty ? (
-        <div className="stage studio" data-part={part}>
+        <div className="stage" data-part={part}>
           <div className="hello">
             <h1>{temporary ? 'Nói xong là quên' : hello.title}</h1>
             <p>{temporary ? 'Cuộc này không lưu lại, và Kim không dùng trí nhớ.' : hello.line}</p>
@@ -295,19 +295,20 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
               <p>Kim cần một tài khoản OpenRouter miễn phí để suy nghĩ. Không cần thẻ, và mọi thiết bị của bạn dùng chung.</p>
               <ConnectButton />
             </div>
-          ) : !value && !focused && files.length === 0 ? (
+          ) : null)}
+          <Composer
+            ref={composer} value={value} onChange={type} files={files} setFiles={setFiles} busy={busy} sending={sending} editing={!!editing} temporary={temporary}
+            placeholder={empty ? 'Nhắn cho Kim' : 'Nhắn tiếp'} onSend={send} onStop={stop} onVoice={() => { speaker.current?.stop(); setReading(null); setVoice(true) }}
+            onCancelEdit={() => { setEditing(null); type('') }} onFocus={setFocused} onListening={setHearing} onSound={() => kim.current?.react('sound')}
+          />
+          {empty && !temporary && !connect && !value && !focused && files.length === 0 && (
             <ul className="hints">
               {hints(ws).map((h) => {
                 const Icon = ICONS[h.icon]
                 return <li key={h.text}><button onClick={() => { if ('go' in h) go(h.go); else if (h.say === '@file') composer.current?.pick(); else { type(h.say); composer.current?.focus() } }}><Icon /><span>{h.text}</span></button></li>
               })}
             </ul>
-          ) : null)}
-          <Composer
-            ref={composer} value={value} onChange={type} files={files} setFiles={setFiles} busy={busy} sending={sending} editing={!!editing}
-            placeholder={empty ? 'Nhắn cho Kim' : 'Nhắn tiếp'} onSend={send} onStop={stop} onVoice={() => { speaker.current?.stop(); setReading(null); setVoice(true) }}
-            onCancelEdit={() => { setEditing(null); type('') }} onFocus={setFocused} onListening={setHearing} onSound={() => kim.current?.react('sound')}
-          />
+          )}
         </div>
       </div>
       {drop && <div className="dropping"><KimPose pose="read" />Thả vào đây, Kim đọc cho</div>}
