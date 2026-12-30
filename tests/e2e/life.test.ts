@@ -35,6 +35,16 @@ it('plans a day, points out clashes, and ticking works everywhere', async () => 
   await p.waitForSelector('text=Để ý nhé, hai việc')
   await p.waitForSelector('text=trùng giờ')
 })
+it('keeps the exact length typed for a task', async () => {
+  const p = await app.page()
+  await p.goto(app.base + '/today')
+  await p.click('text=Việc từ bản cũ')
+  await p.fill('.pair input[type=number]', '')
+  await p.type('.pair input[type=number]', '30')
+  await p.click('.sheet >> text=Lưu')
+  await p.waitForTimeout(500)
+  expect((await ws()).tasks.find((t: { title: string }) => t.title.includes('Việc từ bản cũ')).minutes).toBe(30)
+})
 it('never sends an email or deletes anything without approval', async () => {
   const p = await app.page()
   await p.evaluate(() => { (window as any).opened = [] })

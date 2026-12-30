@@ -5,6 +5,7 @@
 Làm lại toàn bộ.
 
 - **Kim**: dùng bộ ảnh mới; chớp mắt, liếc, vểnh tai, nghiêng đầu, mấp máy theo giọng đọc, phản ứng khi chạm.
+- **Giao diện**: nền xanh dương gradient đổi theo giờ, sáng và tối.
 - **Trò chuyện**: trả lời chạy chữ, nhớ nhiều lượt, sửa, trả lời lại, dừng, viết tiếp, bảng và mã, tệp và ảnh, đọc to, ghim, lưu trữ, tìm kiếm, trò chuyện tạm.
 - **Giọng nói**: nghe tiếng Việt, hiện chữ tức thì, tự biết khi nói xong, đọc trả lời, chạm để ngắt.
 - **Công cụ**: xếp nhiều việc một lúc, báo trùng giờ, nhắc qua Lịch của máy, nháp email, ghi nhớ và quên.

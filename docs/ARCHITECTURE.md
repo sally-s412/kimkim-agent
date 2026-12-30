@@ -56,4 +56,4 @@ Artwork từ bộ ảnh của San San. `components/kim/Kim.tsx` ghép 8 lớp (t
 
 ## Thiết kế
 
-Ba hướng đã cân nhắc: điện ảnh tối màu, thư giấy kem có chân chữ, và **phông nền studio**. Chọn hướng thứ ba vì màu phẳng làm bộ lông của Kim nổi lên và không giống giao diện AI nào khác. Phông đổi theo giờ: bơ (sáng), trời (trưa), hồng (tối), xanh đêm (khuya và giao diện tối). Kim đứng sau "chiếc bàn" là ô nhập; khi trò chuyện, Kim ló đầu trên mép ô nhập. Token nằm ở đầu `app/globals.css`.
+Nền là một bầu trời **xanh dương gradient** đổi theo giờ (rạng sáng, trưa, chiều tối, đêm); giao diện tối luôn là trời đêm. Màu xanh làm bộ lông nâu cam của Kim nổi bật, và màu lông chỉ dùng cho hai thứ cần chú ý: ngôi sao quan trọng và số việc chờ duyệt. Kim đứng sau "chiếc bàn" là ô nhập; khi trò chuyện, Kim ló đầu trên mép ô nhập. Token nằm ở đầu `app/globals.css`.

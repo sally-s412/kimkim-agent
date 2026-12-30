@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 }
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content',
-  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#14262f' }],
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#0d1b2e' }],
 }
 /** Sets the theme before the first paint, so dark mode never flashes white. */
 const theme = `try{var t=localStorage.getItem('kim-theme');document.documentElement.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}`

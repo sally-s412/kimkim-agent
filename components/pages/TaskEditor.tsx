@@ -29,7 +29,7 @@ export function TaskEditor({ task, onClose, isNew }: { task: Task; onClose(): vo
         <div className="pair">
           <label>Ngày<input className="field" type="date" value={t.date} onChange={(e) => put({ date: e.target.value })} /></label>
           <label>Giờ<input className="field" type="time" value={t.time} disabled={!t.date} onChange={(e) => put({ time: e.target.value })} /></label>
-          <label>Phút<input className="field" type="number" inputMode="numeric" min={5} max={1440} step={5} value={t.minutes} onChange={(e) => put({ minutes: Math.min(1440, Math.max(5, Math.round(+e.target.value) || 5)) })} /></label>
+          <label>Phút<input className="field" type="number" inputMode="numeric" min={5} max={1440} step={5} defaultValue={t.minutes} onChange={(e) => put({ minutes: Math.min(1440, Math.max(5, Math.round(+e.target.value) || 5)) })} onBlur={(e) => { e.target.value = String(t.minutes) }} /></label>
         </div>
         <textarea className="field" rows={3} value={t.note ?? ''} maxLength={2000} aria-label="Ghi chú" placeholder="Ghi chú" onChange={(e) => put({ note: e.target.value || undefined })} />
         <div className="tools">

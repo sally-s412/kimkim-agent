@@ -112,6 +112,15 @@ it('reads documents on the device and shows a picture to a model that can see', 
   await answered(p, 2)
   expect(await p.locator('.photos img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
 })
+it('reads real PDF, Word and Excel files', async () => {
+  const p = await app.page()
+  await p.setInputFiles('input[type=file]', ['hop-dong.pdf', 'bien-ban.docx', 'ngan-sach.xlsx'].map((f) => 'tests/e2e/fixtures/' + f))
+  await p.waitForFunction(() => document.querySelectorAll('.attached .file b').length === 3)
+  await say(p, 'Tóm tắt giúp mình')
+  await answered(p, 1)
+  const sent = JSON.stringify((await app.seen())[0].body.messages).normalize('NFC')
+  for (const words of ['Hợp đồng thuê nhà ở Đà Nẵng', 'Tiền cọc hai tháng', 'Chốt ngày ra mắt là 15 tháng 3', 'Quảng cáo', '12500000', 'Nhân sự']) expect(sent).toContain(words)
+})
 it('keeps a draft while you look at other screens, and finishes replies in the background', async () => {
   const p = await app.page()
   await p.fill('.composer textarea', 'Nháp chưa gửi')

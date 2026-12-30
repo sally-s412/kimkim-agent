@@ -63,7 +63,7 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
   const [away, setAway] = useState(false)
   const [drop, setDrop] = useState(false)
   const [tired, setTired] = useState(false)
-  const [part, setPart] = useState<string>('noon')
+  const [part, setPart] = useState<string>(() => partOfDay())
   const [dressed, setDressed] = useState(true)
   const [slow, setSlow] = useState(false)
   const composer = useRef<ComposerHandle>(null)
