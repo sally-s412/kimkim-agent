@@ -31,9 +31,11 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
 export const textOf = (m: KimMessage) => m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n').trim()
 export const troubleIn = (e: Error | undefined) => {
   if (!e) return undefined
-  const m = e.message.match(/quota|busy|connect|privacy|unverified|length|signed-out/)?.[0]
+  const m = e.message.match(/quota|busy|connect|privacy|unverified|refused|length|signed-out/)?.[0]
   return m ?? 'offline'
 }
+/** The provider's own words, shown small under Kim's. */
+export const detailIn = (e: Error | undefined) => e?.message.match(/(?:busy|privacy|refused|offline): ([^"]+)/)?.[1]?.trim()
 
 export type KimChat = Chat<KimMessage> & { temporary?: boolean; run?: string }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))

@@ -1,5 +1,11 @@
 # Thay đổi
 
+## 4.1.1 (30/12/2026)
+
+- Khi mô hình hỏng giữa luồng hoặc trả về rỗng, Kim chuyển sang mô hình miễn phí khác và thử lại mô hình đầu thêm một lần.
+- Báo đúng lý do (đông, chính sách riêng tư, bị từ chối) kèm nguyên văn từ dịch vụ, thay vì luôn nói "đang đông".
+- Khung chat không còn bị đẩy lên khi mở từ màn hình chính iPhone.
+
 ## 4.1.0 (30/12/2026)
 
 - **Icon ứng dụng và favicon** là gương mặt KimKim, kể cả `favicon.ico`.

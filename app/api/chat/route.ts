@@ -5,7 +5,7 @@ import {
 import { after } from 'next/server'
 import { z } from 'zod'
 import { guard, json } from '@/lib/server/auth'
-import { answeredBy, kimModel, troubleOf } from '@/lib/server/free-models'
+import { answeredBy, detailOf, kimModel, troubleOf } from '@/lib/server/free-models'
 import { quickCommand } from '@/lib/server/quick'
 import { instructions, kimTools, type ListOut, type TasksOut } from '@/lib/server/tools'
 import { loadChat, loadWorkspace, mutate, readFile, updateChat } from '@/lib/server/workspace'
@@ -216,14 +216,14 @@ export async function POST(req: Request) {
               : undefined,
         onError: (e) => {
           const t = troubleOf(e)
-          console.error('chat', t, (e as Error)?.message?.slice(0, 200))
-          return t
+          console.error('chat', t, detailOf(e))
+          return `${t}: ${detailOf(e)}`
         },
         onEnd: ({ responseMessage }) => save(responseMessage),
       }) as never,
     )
   } catch (e) {
     settle()
-    return json({ error: troubleOf(e) }, 503)
+    return json({ error: `${troubleOf(e)}: ${detailOf(e)}` }, 503)
   }
 }

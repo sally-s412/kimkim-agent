@@ -3,7 +3,7 @@ import { useChat } from '@ai-sdk/react'
 import { isToolUIPart } from 'ai'
 import { ArrowDown, CalendarDays, FileText, ListChecks, Mail, MessageCircle } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, textOf, troubleIn, useApp, type KimChat } from '@/lib/client/app'
+import { api, detailIn, textOf, troubleIn, useApp, type KimChat } from '@/lib/client/app'
 import type { Attachment } from '@/lib/client/attach'
 import { greeting, hints } from '@/lib/client/greeting'
 import { draft } from '@/lib/client/local'
@@ -279,6 +279,7 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
                       {asked && (last === asked || !textOf(last!)) && <button className="btn btn-quiet" onClick={() => edit(asked)}>Sửa tin nhắn</button>}
                     </span>
                   )}
+                  {detailIn(error) && <small>Dịch vụ báo: {detailIn(error)}</small>}
                 </div>
               </div>
             )}

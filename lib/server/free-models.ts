@@ -148,6 +148,39 @@ function group(key: string, ids: string[], allowTraining: boolean, think: Thinki
   return provider.chatModel(ids[0])
 }
 type V4 = ReturnType<typeof group>
+type Begun = Awaited<ReturnType<V4['doStream']>>
+class StreamFailed extends Error {
+  constructor(readonly statusCode: number | undefined, message: string) { super(message) }
+}
+/** OpenRouter can answer 200 and only then report the failure inside the stream. Wait for the first real word, so another model can still step in. */
+async function begun(starting: PromiseLike<Begun>): Promise<Begun> {
+  const out = await starting
+  const reader = out.stream.getReader()
+  const held: unknown[] = []
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) throw new StreamFailed(undefined, 'empty reply')
+    if (value.type === 'error') {
+      void reader.cancel().catch(() => {})
+      const e = value.error as { code?: unknown; message?: unknown } | string
+      if (e instanceof Error) throw e
+      throw new StreamFailed(typeof e === 'object' && Number(e?.code) ? Number(e.code) : undefined, typeof e === 'string' ? e : String(e?.message ?? 'stream error'))
+    }
+    if (value.type === 'finish') throw new StreamFailed(undefined, 'empty reply: ' + value.finishReason.unified)
+    held.push(value)
+    if ((value.type === 'text-delta' && value.delta.trim()) || value.type === 'tool-input-start' || value.type === 'tool-call') break
+  }
+  const stream = new ReadableStream({
+    async pull(c) {
+      if (held.length) return c.enqueue(held.shift() as never)
+      const { done, value } = await reader.read()
+      if (done) c.close()
+      else c.enqueue(value as never)
+    },
+    cancel: (why) => reader.cancel(why),
+  })
+  return { ...out, stream: stream as Begun['stream'] }
+}
 /** Tries the next group of free models only when nothing has been said yet. */
 export async function kimModel(vision: boolean, pick = '', level: Effort = 'low'): Promise<LanguageModel | null> {
   const k = await aiKey()
@@ -161,23 +194,35 @@ export async function kimModel(vision: boolean, pick = '', level: Effort = 'low'
   const lead = pick && named.includes(pick) ? [pick] : alike(named, 3)
   const rest = alike(named.filter((i) => !lead.includes(i)), 3)
   const groups = [lead, [...rest.slice(0, 3 - last.length), ...last]].filter((g) => g.length)
-  const models = groups.map((g) => group(k.key, g, k.allowTraining, how(g[0])))
-  const first = models[0]
-  const attempt = async <T>(run: (m: V4) => PromiseLike<T>): Promise<T> => {
-    for (let i = 0; ; i++) {
+  // The best group gets one more go after a short breath, this time without asking for a thinking level.
+  const turns = [...groups.map((g) => ({ model: group(k.key, g, k.allowTraining, how(g[0])), again: false })), { model: group(k.key, lead, k.allowTraining, {}), again: true }]
+  const first = turns[0].model
+  const attempt = async <T>(run: (m: V4) => PromiseLike<T>, signal?: AbortSignal): Promise<T> => {
+    const failed: { trouble: Trouble; detail: string }[] = []
+    let pause = 2500
+    for (const t of turns) {
+      if (t.again) await new Promise((r) => setTimeout(r, pause))
       try {
-        return await run(models[i])
+        signal?.throwIfAborted()
+        return await run(t.model)
       } catch (e) {
-        const code = APICallError.isInstance(e) ? e.statusCode : 0
-        const dailyLimit = APICallError.isInstance(e) && /per-day|daily/i.test(e.responseBody ?? '')
-        if (i + 1 >= models.length || code === 401 || code === 402 || dailyLimit || (e as Error)?.name === 'AbortError') throw e
+        if (signal?.aborted || (e as Error)?.name === 'AbortError') throw e
+        const trouble = troubleOf(e)
+        failed.push({ trouble, detail: detailOf(e) })
+        console.error('model', trouble, failed.at(-1)!.detail)
+        if (trouble === 'connect' || trouble === 'quota' || trouble === 'length') break
+        const after = APICallError.isInstance(e) ? Number(e.responseHeaders?.['retry-after']) * 1000 : 0
+        if (after > 0) pause = Math.min(after, 8000)
       }
     }
+    // A reason the owner can act on says more than "busy".
+    const tell = failed.find((f) => f.trouble === 'quota') ?? failed.find((f) => f.trouble === 'refused') ?? failed.find((f) => f.trouble === 'privacy') ?? failed[0]
+    throw new Unanswered(tell.trouble, tell.detail)
   }
   return new Proxy(first, {
     get(target, prop, self) {
-      if (prop === 'doStream') return (o: Parameters<V4['doStream']>[0]) => attempt((m) => m.doStream(o))
-      if (prop === 'doGenerate') return (o: Parameters<V4['doGenerate']>[0]) => attempt((m) => m.doGenerate(o))
+      if (prop === 'doStream') return (o: Parameters<V4['doStream']>[0]) => attempt((m) => begun(m.doStream(o)), o.abortSignal)
+      if (prop === 'doGenerate') return (o: Parameters<V4['doGenerate']>[0]) => attempt((m) => m.doGenerate(o), o.abortSignal)
       return Reflect.get(target, prop, self)
     },
   })
@@ -205,20 +250,41 @@ export async function quota() {
   }
 }
 
-export type Trouble = 'connect' | 'quota' | 'busy' | 'privacy' | 'unverified' | 'length' | 'offline'
+export type Trouble = 'connect' | 'quota' | 'busy' | 'privacy' | 'refused' | 'unverified' | 'length' | 'offline'
+/** Every free model was tried and none answered. */
+export class Unanswered extends Error {
+  constructor(readonly trouble: Trouble, readonly detail: string) { super(`${trouble}: ${detail}`) }
+}
+const rootOf = (e: unknown) => (e as { lastError?: unknown })?.lastError ?? e
+const statusOf = (e: unknown) => (APICallError.isInstance(e) || e instanceof StreamFailed ? e.statusCode : undefined)
 export function troubleOf(e: unknown): Trouble {
+  if (e instanceof Unanswered) return e.trouble
   if (e instanceof NotVerified) return 'unverified'
-  const err = (e as { lastError?: unknown })?.lastError ?? e
-  if (APICallError.isInstance(err)) {
-    const text = err.responseBody ?? ''
-    if (err.statusCode === 401) return 'connect'
-    if (err.statusCode === 402) return 'quota'
-    if (err.statusCode === 429) return /per-day|daily/i.test(text) ? 'quota' : 'busy'
-    if (err.statusCode === 404 || err.statusCode === 403) return /data polic|privacy|data_collection|guardrail/i.test(text) ? 'privacy' : 'busy'
-    if (err.statusCode === 400 && /context|too long|maximum/i.test(text)) return 'length'
-    if (err.statusCode === undefined) return 'offline'
-    return 'busy'
-  }
+  const err = rootOf(e)
+  const code = statusOf(err)
+  const text = APICallError.isInstance(err) ? (err.responseBody ?? err.message) : String((err as Error)?.message ?? '')
+  if (/per-day|daily/i.test(text) && (code === 429 || code === 402)) return 'quota'
+  if (code === 401) return 'connect'
+  if (code === 402) return 'quota'
+  if (/data polic|privacy|data_collection|guardrail/i.test(text)) return 'privacy'
+  if (code === 400 || code === 413) return /context|too long|maximum/i.test(text) ? 'length' : 'refused'
+  if (code === 403 || code === 404 || code === 422) return 'refused'
+  if (APICallError.isInstance(err) && code === undefined) return 'offline'
   return 'busy'
+}
+/** What OpenRouter itself said, short enough to read out from a phone screen. */
+export function detailOf(e: unknown): string {
+  if (e instanceof Unanswered) return e.detail
+  const err = rootOf(e)
+  let said = String((err as Error)?.message ?? '')
+  let from = ''
+  if (APICallError.isInstance(err)) {
+    try {
+      const { error } = JSON.parse(err.responseBody ?? '')
+      said = error?.metadata?.raw && typeof error.metadata.raw === 'string' ? error.metadata.raw : (error?.message ?? said)
+      from = error?.metadata?.provider_name ?? ''
+    } catch {}
+  }
+  return [statusOf(err), from, said.replace(/sk-or-[\w-]+/g, '').replace(/\s+/g, ' ').slice(0, 160)].filter(Boolean).join(' ')
 }
 export { base as aiBase }

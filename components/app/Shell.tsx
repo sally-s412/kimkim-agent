@@ -32,9 +32,13 @@ function Shell() {
     if (!v) return
     const fit = () => {
       const s = document.documentElement.style
-      s.setProperty('--app-h', v.height + 'px')
+      const keyboard = window.innerHeight - v.height > 120
+      // Opened from the home screen, iOS reports a height without the status bar although the page is drawn under it.
+      const missing = window.screen.height - v.height
+      const full = !keyboard && (navigator as { standalone?: boolean }).standalone && innerHeight > innerWidth && missing > 0 && missing < 70
+      s.setProperty('--app-h', (full ? window.screen.height : v.height) + 'px')
       s.setProperty('--app-y', v.offsetTop + 'px')
-      document.documentElement.toggleAttribute('data-keyboard', window.innerHeight - v.height > 120)
+      document.documentElement.toggleAttribute('data-keyboard', keyboard)
     }
     fit()
     v.addEventListener('resize', fit)

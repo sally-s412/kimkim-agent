@@ -68,7 +68,7 @@ export function Settings() {
               </span>
             </div>
             {q && !q.ok && q.reason === 'revoked' && <ConnectButton label="Kết nối lại" />}
-            <Switch on={!ai?.allowTraining} label="Chỉ dùng mô hình không giữ nội dung" hint="Tắt đi thì có nhiều mô hình miễn phí hơn, nhưng nhà cung cấp có thể dùng nội dung để huấn luyện."
+            <Switch on={!ai?.allowTraining} label="Chỉ dùng mô hình không giữ nội dung" hint="Riêng tư nhất nhưng còn rất ít mô hình, dễ bận. Tắt đi thì dùng được tất cả, đổi lại nhà cung cấp có thể lưu nội dung và dùng để huấn luyện."
               set={async (strict) => { await api('/api/connect', { method: 'PATCH', json: { allowTraining: !strict } }).catch(() => toast('Chưa lưu được', { tone: 'bad' })); void refreshAi() }} />
             {ai?.source === 'account' && <button className="link link-bad" onClick={() => setSure('ai')}>Ngắt kết nối</button>}
           </>

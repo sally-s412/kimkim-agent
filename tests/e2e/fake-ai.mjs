@@ -30,7 +30,11 @@ export const server = http.createServer(async (req, res) => {
   const after = body.messages.at(-1).role === 'tool'
   if (/hết lượt/.test(q) && !globalThis.quotaOver) return json({ error: { code: 429, message: 'Rate limit exceeded: free-models-per-day' } }, 429)
   if ((/đông quá/.test(q)) || (/GLM bận/.test(q) && body.model.startsWith('z-ai/'))) return json({ error: { code: 429, message: 'Provider returned error' } }, 429)
+  if (/chính sách/.test(q)) return json({ error: { code: 404, message: 'No endpoints available matching your guardrail restrictions and data policy' } }, 404)
+  if (/sai tham số/.test(q)) return json({ error: { code: 400, message: 'Unknown parameter' } }, 400)
   res.writeHead(200, { 'content-type': 'text/event-stream' })
+  if (/hỏng giữa luồng/.test(q) && body.model.startsWith('z-ai/')) { res.write(': OPENROUTER PROCESSING\n\n'); res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: body.model, error: { code: 429, message: 'Rate limit exceeded' }, choices: [{ index: 0, delta: { content: '' }, finish_reason: 'error' }] })}\n\n`); return res.end('data: [DONE]\n\n') }
+  if (/trả về rỗng/.test(q) && body.model.startsWith('z-ai/')) { res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: body.model, choices: [{ index: 0, delta: { content: '' }, finish_reason: 'stop' }] })}\n\n`); return res.end('data: [DONE]\n\n') }
   const send = (delta, finish = null) => res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`)
   const say = async (t, ms = 14) => { for (const w of t.match(/\S+\s*/g)) { if (res.destroyed) return; send({ content: w }); await wait(ms) } }
   const call = (name, args) => send({ tool_calls: [{ index: 0, id: 'call_' + Math.random().toString(36).slice(2), type: 'function', function: { name, arguments: JSON.stringify(args) } }] })

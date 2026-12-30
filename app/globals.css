@@ -225,6 +225,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 650; letter-spacing: -.01
 .trouble { display: flex; gap: 16px; align-items: center; }
 .trouble img { width: 104px; flex: none; }
 .trouble p { margin-bottom: 12px; text-wrap: pretty; }
+.trouble small { display: block; margin-top: 12px; font-size: 13.5px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; }
 .trouble span { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .peek { position: absolute; z-index: 1; right: max(8px, calc(50% - var(--col) / 2)); bottom: calc(100% - 10px); width: 122px; height: 80px; overflow: hidden; transition: height .4s var(--spring); }
