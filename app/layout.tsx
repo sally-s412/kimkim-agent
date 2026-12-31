@@ -10,7 +10,7 @@ const SPLASH = [[375, 667, 2], [375, 812, 3], [390, 844, 3], [393, 852, 3], [402
 
 export const metadata: Metadata = {
   title: 'KimKim',
-  description: 'Trợ lý riêng của San San',
+  description: 'Trợ lý riêng của bạn',
   applicationName: 'KimKim',
   robots: { index: false, follow: false },
   icons: { icon: [{ url: '/favicon.ico?v=2', sizes: '48x48' }, { url: '/icons/kimkim-32.png?v=2', sizes: '32x32' }, { url: '/icons/kimkim-192.png?v=2', sizes: '192x192' }], apple: '/icons/kimkim-180.png?v=2' },

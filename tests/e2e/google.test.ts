@@ -33,6 +33,26 @@ it('links in Settings, then opens with that account and no passcode', async () =
   expect(new URL(p.url()).search).toBe('')
   expect(p.errors).toEqual([])
 })
+it('shows the whole of Kim\'s face at the door on every screen, and greets anyone', async () => {
+  const g = await app.page({ guest: true })
+  await g.waitForSelector('text=Chào bạn, mình là Kim')
+  expect(await g.innerText('body')).not.toContain('San')
+  for (const [width, height] of [[1920, 1080], [1280, 800], [1024, 768], [820, 1180], [428, 926], [375, 667], [360, 740], [926, 428], [667, 375]]) {
+    await g.setViewportSize({ width, height })
+    await g.waitForTimeout(900)
+    const r = await g.evaluate(() => {
+      const kim = document.querySelector('.stage-kim svg')!.getBoundingClientRect(), dock = document.querySelector('.dock-in')!.getBoundingClientRect(), text = document.querySelector('.hello p')!.getBoundingClientRect()
+      return { left: kim.left, right: kim.right, top: kim.top, chin: kim.top + kim.height * 0.69, dock, text: text.bottom, beside: dock.right <= kim.left + 8 }
+    })
+    const at = `${width}x${height}`
+    expect(r.top, at).toBeGreaterThan(r.beside ? 0 : r.text - 4)
+    expect(r.left, at).toBeGreaterThanOrEqual(-8)
+    expect(r.right, at).toBeLessThanOrEqual(width + 20)
+    if (!r.beside) expect(r.chin, at).toBeLessThanOrEqual(r.dock.top + 2)
+    expect(r.dock.bottom, at).toBeLessThanOrEqual(height)
+  }
+  await g.context().close()
+})
 it('turns away every other account and every answer that does not belong to this visit', async () => {
   for (const [who, mode, said] of [['nguoila', '', 'chưa được liên kết'], ['sansan', 'state', 'chưa xong'], ['sansan', 'provider', 'chưa xong'], ['sansan', 'cancel', 'đã dừng']]) {
     const g = await app.page({ guest: true })

@@ -3,7 +3,6 @@ import { startAuthentication } from '@simplewebauthn/browser'
 import { ArrowRight, Eye, EyeOff, ScanFace } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, useApp } from '@/lib/client/app'
-import { OWNER } from '@/lib/client/greeting'
 import { clock, partOfDay } from '@/lib/shared/dates'
 import { GoogleButton } from '../ui/GoogleButton'
 import { Kim, type KimHandle, type Mood } from '../kim/Kim'
@@ -61,8 +60,8 @@ export function SignIn() {
   return (
     <main className="signin studio" data-part={part}>
       <div className="hello">
-        <h1>{gate.ready ? `${OWNER} phải không?` : 'Còn một bước nữa'}</h1>
-        <p role="status">{said || (gate.ready ? 'Mở cửa là Kim ra ngay.' : (NEED[gate.need ?? ''] ?? 'Máy chủ chưa trả lời. Thử tải lại trang.').replaceAll('{place}', gate.place ?? 'Production'))}</p>
+        <h1>{gate.ready ? 'Chào bạn, mình là Kim' : 'Còn một bước nữa'}</h1>
+        <p role="status">{said || (gate.ready ? 'Bạn đăng nhập rồi mình bắt đầu nhé.' : (NEED[gate.need ?? ''] ?? 'Máy chủ chưa trả lời. Thử tải lại trang.').replaceAll('{place}', gate.place ?? 'Production'))}</p>
       </div>
       <button className="stage-kim" onClick={() => kim.current?.react()} aria-label="Chạm vào Kim"><Kim ref={kim} mood={mood} follow /></button>
       {gate.ready && (

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    id: '/', name: 'KimKim', short_name: 'KimKim', description: 'Trợ lý riêng của San San', lang: 'vi', start_url: '/', scope: '/', display: 'standalone',
+    id: '/', name: 'KimKim', short_name: 'KimKim', description: 'Trợ lý riêng của bạn', lang: 'vi', start_url: '/', scope: '/', display: 'standalone',
     background_color: '#b5dbff', theme_color: '#b5dbff',
     icons: [
       { src: '/icons/kimkim-192.png?v=2', sizes: '192x192', type: 'image/png' },

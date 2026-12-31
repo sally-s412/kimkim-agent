@@ -476,7 +476,7 @@ dialog::backdrop { background: rgb(8 20 40 / .45); animation: fade .25s; }
   .hello { padding: 84px max(44px, calc(50% - 440px)) 0; max-width: none; }
   .hello h1 { font-size: 56px; max-width: 12ch; }
   .hello p { font-size: 19px; }
-  .stage-kim, .signin .stage-kim { position: absolute; inset: 0; margin: 0; align-items: flex-end; padding-right: max(20px, calc(50% - 470px)); }
+  .stage-kim { position: absolute; inset: 0; margin: 0; align-items: flex-end; padding-right: max(20px, calc(50% - 470px)); }
   .stage-kim > svg { height: min(116%, 700px); margin: 0; translate: 0 31%; animation-name: enter-wide; }
   @keyframes enter-wide { from { translate: 0 80% } }
   .stage-asleep { padding-right: max(20px, calc(50% - 440px)); justify-content: flex-end; }
@@ -496,9 +496,6 @@ dialog::backdrop { background: rgb(8 20 40 / .45); animation: fade .25s; }
   .chat-home .dock-in { gap: 16px; padding: 0 max(28px, calc(50% - 350px)) 5vh; }
   .chat-home .hints { flex-wrap: wrap; justify-content: center; margin: 0; padding: 0; overflow: visible; }
   .chat:not(.chat-home) .dock-in { padding: 10px max(28px, calc(50% - var(--col) / 2)) 20px; }
-  .signin .dock { margin-top: auto; }
-  .signin .dock-in { padding: 24px max(28px, calc(50% - 440px)) 32px; }
-  .signin .passcode, .signin .btn-wide { max-width: 420px; width: 100%; }
   .days button { flex: 1 0 0; }
   .sheet { width: 480px; margin: auto; animation: pop .25s var(--ease); }
   .sheet-in { border-radius: var(--r-l); }
@@ -530,6 +527,38 @@ dialog::backdrop { background: rgb(8 20 40 / .45); animation: fade .25s; }
   .chat-home:has(.now) .hello { padding-top: calc(var(--top) + 48px); }
   .chat-home:has(.now) .hello h1 { font-size: 25px; }
   .chat-home:has(.now) .hello p { margin-top: 6px; font-size: 15.5px; }
+}
+/* ---------- The front door: Kim's whole face shows at every size ---------- */
+.signin .hello { max-width: none; }
+.signin .hello h1 { max-width: 11ch; }
+/* Kim's chin sits 70% of the way down the drawing, so at this height it always clears the panel. */
+.signin .stage-kim { position: relative; inset: auto; padding: 0; align-items: flex-start; }
+.signin .stage-kim > svg { height: min(128%, 860px, 166vw); min-height: 0; margin: 0; translate: none; }
+.signin .dock-in > * { width: 100%; max-width: 420px; justify-self: center; }
+@media (min-width: 700px) {
+  .signin .hello { padding: 72px 28px 0; text-align: center; }
+  .signin .hello h1 { max-width: none; }
+  .signin .hello p { margin-inline: auto; }
+  .signin .stage-kim { justify-content: center; margin-top: 24px; }
+  .signin .dock-in { padding: 26px 28px 36px; }
+}
+@media (min-width: 900px), (min-width: 560px) and (orientation: landscape) {
+  .signin { display: grid; grid-template: 'hello kim' 1fr 'dock kim' 1fr / minmax(270px, 420px) min(52vh, 520px); justify-content: center; column-gap: clamp(28px, 8vw, 130px); padding-inline: max(28px, env(safe-area-inset-left)); }
+  .signin .hello { grid-area: hello; align-self: end; padding: 0 0 26px; text-align: left; }
+  .signin .hello h1 { max-width: 11ch; font-size: clamp(32px, 7.4vh, 60px); }
+  .signin .hello p { margin-inline: 0; }
+  .signin .dock { grid-area: dock; }
+  .signin .dock-in { padding: 18px; border-radius: var(--r-l); }
+  .signin .stage-kim { grid-area: kim; margin: 0; align-items: flex-end; justify-content: center; }
+  .signin .stage-kim > svg { height: min(90%, 900px); translate: 0 3%; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .signin { grid-template-rows: auto auto; align-content: center; }
+  .signin .stage-kim { height: var(--app-h, 100dvh); }
+  .signin .hello { padding-bottom: 12px; }
+  .signin .hello h1 { max-width: none; font-size: 27px; }
+  .signin .hello p { margin-top: 6px; font-size: 15.5px; }
+  .signin .dock-in { padding: 12px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
