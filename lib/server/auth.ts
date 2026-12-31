@@ -1,8 +1,10 @@
 import 'server-only'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
-import { readJson, root, writeJson } from './store'
+import type { Me } from '../shared/people'
+import { readJson, store, writeJson } from './store'
 import { open, seal } from './vault'
+import { home, OWNER, whoFrom, type Who } from './who'
 
 export type Passkey = {
   id: string
@@ -12,39 +14,60 @@ export type Passkey = {
   name: string
   at: number
 }
-export type AuthDoc = { epoch: number; passkeys: Passkey[]; /** The one Google account that may open the door. */ google?: { sub: string; email: string; at: number }; lock?: { until: number; level: number } }
+export type AuthDoc = { epoch: number; passkeys: Passkey[]; /** What Kim calls them. */ name?: string; /** The one Google account that opens this person's door. */ google?: { sub: string; email: string; at: number }; lock?: { until: number; level: number } }
 
 const SESSION = '__Host-kim'
 const DAYS = 180
 export const cookie = { secure: true, httpOnly: true, path: '/', sameSite: 'lax' as const }
 
-const file = () => root() + 'auth.json'
-let cached: { at: number; doc: AuthDoc; etag: string | null } | null = null
-export async function authDoc(fresh = false) {
-  if (!fresh && cached && Date.now() - cached.at < 5 * 60_000) return cached
-  const r = await readJson<AuthDoc>(file())
-  cached = { at: Date.now(), doc: r?.value ?? { epoch: 1, passkeys: [] }, etag: r?.etag ?? null }
-  return cached
+const file = (who: Who) => home(who) + 'auth.json'
+type Kept = { at: number; doc: AuthDoc; etag: string | null; exists: boolean }
+const cached = new Map<string, Kept>()
+const keep = (who: Who, k: Omit<Kept, 'at'>) => {
+  if (cached.size > 60) cached.clear()
+  const all = { ...k, at: Date.now() }
+  cached.set(who.id, all)
+  return all
 }
-export async function saveAuth(change: (d: AuthDoc) => AuthDoc) {
-  const { doc, etag } = await authDoc(true)
+/** The owner always exists. Anyone else only does while their file does, so a removed account closes within a minute everywhere. */
+export async function authDoc(who: Who, fresh = false): Promise<Kept> {
+  const hit = cached.get(who.id)
+  if (!fresh && hit && Date.now() - hit.at < (who.owner ? 5 * 60_000 : 60_000)) return hit
+  const r = await readJson<AuthDoc>(file(who))
+  return keep(who, { doc: r?.value ?? { epoch: who.owner ? 1 : 0, passkeys: [] }, etag: r?.etag ?? null, exists: who.owner || !!r })
+}
+export async function saveAuth(who: Who, change: (d: AuthDoc) => AuthDoc) {
+  const { doc, etag, exists } = await authDoc(who, true)
+  if (!exists) throw new Error('No such account')
   const next = change(doc)
-  const tag = await writeJson(file(), next, etag)
-  cached = { at: Date.now(), doc: next, etag: tag }
+  keep(who, { doc: next, etag: await writeJson(file(who), next, etag), exists: true })
+}
+export async function createAuth(who: Who, doc: AuthDoc) {
+  keep(who, { doc, etag: await writeJson(file(who), doc, null), exists: true })
+}
+export async function forgetAuth(who: Who) {
+  if (who.owner) throw new Error('The owner stays')
+  await store().remove(file(who))
+  cached.delete(who.id)
+}
+export const nameOf = (who: Who, doc: AuthDoc) => doc.name || (who.owner ? 'San San' : 'Bạn')
+export async function meOf(who: Who): Promise<Me> {
+  const { doc } = await authDoc(who)
+  return { id: who.id, name: nameOf(who, doc), owner: who.owner, email: doc.google?.email }
 }
 
 const MIN = 8
 export const passcodeReady = () => (process.env.KIM_PASSCODE ?? '').length >= MIN
 const digest = (s: string) => createHash('sha256').update(s.normalize('NFC').trim()).digest()
 
-/** Wrong guesses are counted in memory; a lock is stored so it survives restarts. */
+/** The passcode is the owner's own key; everyone else comes in with Google. Wrong guesses are counted in memory; a lock is stored so it survives restarts. */
 const tries: number[] = []
 export async function checkPasscode(guess: string): Promise<'ok' | 'wrong' | { lockedUntil: number }> {
-  const { doc } = await authDoc()
+  const { doc } = await authDoc(OWNER)
   if (doc.lock && doc.lock.until > Date.now()) return { lockedUntil: doc.lock.until }
   if (passcodeReady() && timingSafeEqual(digest(guess), digest(process.env.KIM_PASSCODE!))) {
     tries.length = 0
-    if (doc.lock) await saveAuth((d) => ({ ...d, lock: undefined }))
+    if (doc.lock) await saveAuth(OWNER, (d) => ({ ...d, lock: undefined }))
     return 'ok'
   }
   tries.push(Date.now())
@@ -53,15 +76,15 @@ export async function checkPasscode(guess: string): Promise<'ok' | 'wrong' | { l
     tries.length = 0
     const level = Math.min((doc.lock?.level ?? 0) + 1, 5)
     const until = Date.now() + 15 * 60_000 * 4 ** (level - 1)
-    await saveAuth((d) => ({ ...d, lock: { until, level } }))
+    await saveAuth(OWNER, (d) => ({ ...d, lock: { until, level } }))
     return { lockedUntil: until }
   }
   return 'wrong'
 }
 
-export async function startSession() {
-  const { doc } = await authDoc()
-  ;(await cookies()).set(SESSION, await seal('session', { epoch: doc.epoch }, DAYS + 'd'), {
+export async function startSession(who: Who) {
+  const { doc } = await authDoc(who)
+  ;(await cookies()).set(SESSION, await (who.owner ? seal('session', { epoch: doc.epoch }, DAYS + 'd') : seal('member-session', { epoch: doc.epoch, who: who.id }, DAYS + 'd')), {
     ...cookie,
     maxAge: DAYS * 86_400,
   })
@@ -69,20 +92,24 @@ export async function startSession() {
 export async function endSession() {
   ;(await cookies()).set(SESSION, '', { ...cookie, maxAge: 0 })
 }
-export async function signedIn() {
-  const s = await open<{ epoch: number }>('session', (await cookies()).get(SESSION)?.value)
-  if (!s) return false
-  const { doc } = await authDoc()
-  if (s.epoch !== doc.epoch) return false
+export async function signedIn(): Promise<Who | null> {
+  // A member's session is sealed with another key: older releases know only the owner, and must not mistake one for the other.
+  const token = (await cookies()).get(SESSION)?.value
+  const mine = await open<{ epoch: number }>('session', token)
+  const s = mine ?? (await open<{ epoch: number; who: string }>('member-session', token))
+  const who = mine ? OWNER : s && 'who' in s ? whoFrom(String(s.who)) : null
+  if (!s || !who || (!mine && who.owner)) return null
+  const { doc, exists } = await authDoc(who)
+  if (!exists || s.epoch !== doc.epoch) return null
   // Renew quietly once a week so a phone in daily use never signs out.
-  if (Date.now() / 1000 - s.iat > 7 * 86_400) await startSession().catch(() => {})
-  return true
+  if (Date.now() / 1000 - s.iat > 7 * 86_400) await startSession(who).catch(() => {})
+  return who
 }
 
 export const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } })
 
-/** Every private route starts here: same-origin writes only, and a live session. */
+/** Every private route starts here: same-origin writes only, and a live session. The answer is who it is for. */
 export function sameOrigin(req: Request) {
   if (req.method === 'GET') return true
   const origin = req.headers.get('origin')
@@ -93,8 +120,11 @@ export function sameOrigin(req: Request) {
     return false
   }
 }
-export async function guard(req: Request): Promise<Response | null> {
+export async function guard(req: Request): Promise<Response | Who> {
   if (!sameOrigin(req)) return json({ error: 'forbidden' }, 403)
-  if (!(await signedIn())) return json({ error: 'signed-out' }, 401)
-  return null
+  const who = await signedIn()
+  // A page left open by one person must never act for the next one who signs in on the same browser.
+  const page = req.headers.get('x-kim-who')
+  if (!who || (page && page !== who.id)) return json({ error: 'signed-out' }, 401)
+  return who
 }

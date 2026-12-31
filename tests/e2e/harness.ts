@@ -10,7 +10,7 @@ export type Page = import('playwright').Page
 export const PASS = 'mat-ma-thu-nghiem'
 
 /** A real production build, its own empty data folder, and a stand-in for the AI provider. */
-export async function start(port: number, seed: Record<string, unknown> = {}) {
+export async function start(port: number, seed: Record<string, unknown> = {}, { google: withGoogle = true } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kim-'))
   for (const [name, value] of Object.entries(seed)) {
     mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
@@ -25,7 +25,7 @@ export async function start(port: number, seed: Record<string, unknown> = {}) {
     spawn('node', ['tests/e2e/fake-ai.mjs'], { env: { ...process.env, PORT: String(port + 1) }, stdio: 'ignore' }),
     spawn('node', ['tests/e2e/fake-apps.mjs'], { env: { ...process.env, PORT: String(port + 2) }, stdio: 'ignore' }),
     spawn('node', ['tests/e2e/fake-firebase.mjs'], { env: { ...process.env, PORT: String(port + 3) }, stdio: 'ignore' }),
-    spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: { ...process.env, KIM_TEST_AI_URL: ai, KIM_TEST_APPS_URL: apps, KIM_TEST_FIREBASE_URL: google, FIREBASE_API_KEY: 'khoa-thu', KIM_DATA_DIR: dir, KIM_PASSCODE: PASS, KIM_SECRET: 'x'.repeat(40) }, stdio: 'ignore' }),
+    spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: { ...process.env, KIM_TEST_AI_URL: ai, KIM_TEST_APPS_URL: apps, KIM_TEST_FIREBASE_URL: google, FIREBASE_API_KEY: withGoogle ? 'khoa-thu' : '', KIM_DATA_DIR: dir, KIM_PASSCODE: PASS, KIM_SECRET: 'x'.repeat(40) }, stdio: 'ignore' }),
   ]
   for (let i = 0; i < 100; i++) {
     if (await fetch(base + '/api/auth/login').then((r) => r.ok, () => false)) break

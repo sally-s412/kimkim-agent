@@ -2,40 +2,47 @@ import 'server-only'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { APICallError, type LanguageModel } from 'ai'
 import { modelName, type Effort, type ModelInfo } from '../shared/choice'
-import { readJson, root, store, writeJson } from './store'
+import { readJson, store, writeJson } from './store'
 import { open, seal } from './vault'
+import { home, type Who } from './who'
 
 /** A test double may replace the provider locally; a deployment can never do this. */
 const base = () => (!process.env.VERCEL && process.env.KIM_TEST_AI_URL) || 'https://openrouter.ai/api/v1'
 
-/* ---------- the owner's key ---------- */
+/* ---------- each person's own key ---------- */
 type AiDoc = { sealed: string; at: number; allowTraining?: boolean }
-const file = () => root() + 'ai.json'
-let doc: { at: number; value: AiDoc | null } | null = null
-async function aiDoc() {
-  if (!doc || Date.now() - doc.at > 60_000) doc = { at: Date.now(), value: (await readJson<AiDoc>(file()))?.value ?? null }
-  return doc.value
+const file = (who: Who) => home(who) + 'ai.json'
+const docs = new Map<string, { at: number; value: AiDoc | null }>()
+const keep = (who: Who, value: AiDoc | null) => {
+  if (docs.size > 60) docs.clear()
+  docs.set(who.id, { at: Date.now(), value })
+  return value
 }
-export async function saveKey(key: string) {
-  const old = await aiDoc()
+async function aiDoc(who: Who) {
+  const hit = docs.get(who.id)
+  return hit && Date.now() - hit.at < 60_000 ? hit.value : keep(who, (await readJson<AiDoc>(file(who)))?.value ?? null)
+}
+export async function saveKey(who: Who, key: string) {
+  const old = await aiDoc(who)
   const value = { sealed: await seal('ai-key', { key }), at: Date.now(), allowTraining: old?.allowTraining }
-  await writeJson(file(), value)
-  doc = { at: Date.now(), value }
+  await writeJson(file(who), value)
+  keep(who, value)
 }
-export async function setAllowTraining(allow: boolean) {
-  const old = await aiDoc()
+export async function setAllowTraining(who: Who, allow: boolean) {
+  const old = await aiDoc(who)
   const value = { sealed: '', at: Date.now(), ...old, allowTraining: allow }
-  await writeJson(file(), value)
-  doc = { at: Date.now(), value }
+  await writeJson(file(who), value)
+  keep(who, value)
 }
-export async function forgetKey() {
-  await store().remove(file())
-  doc = { at: Date.now(), value: null }
+export async function forgetKey(who: Who) {
+  await store().remove(file(who))
+  keep(who, null)
 }
-export async function aiKey(): Promise<{ key: string; source: 'server' | 'account'; allowTraining: boolean } | null> {
-  const d = await aiDoc()
+export async function aiKey(who: Who): Promise<{ key: string; source: 'server' | 'account'; allowTraining: boolean } | null> {
+  const d = await aiDoc(who)
   const allowTraining = !!d?.allowTraining
-  if (process.env.OPENROUTER_API_KEY) return { key: process.env.OPENROUTER_API_KEY, source: 'server', allowTraining }
+  // A key set on the server is the owner's; nobody else spends it.
+  if (who.owner && process.env.OPENROUTER_API_KEY) return { key: process.env.OPENROUTER_API_KEY, source: 'server', allowTraining }
   const opened = d?.sealed ? await open<{ key: string }>('ai-key', d.sealed) : null
   return opened?.key ? { key: opened.key, source: 'account', allowTraining } : null
 }
@@ -182,8 +189,8 @@ async function begun(starting: PromiseLike<Begun>): Promise<Begun> {
   return { ...out, stream: stream as Begun['stream'] }
 }
 /** Tries the next group of free models only when nothing has been said yet. */
-export async function kimModel(vision: boolean, pick = '', level: Effort = 'low'): Promise<LanguageModel | null> {
-  const k = await aiKey()
+export async function kimModel(who: Who, vision: boolean, pick = '', level: Effort = 'low'): Promise<LanguageModel | null> {
+  const k = await aiKey(who)
   if (!k) return null
   const ids = await verifiedModels(vision)
   const last = ids.includes('openrouter/free') ? ['openrouter/free'] : []
@@ -229,8 +236,8 @@ export async function kimModel(vision: boolean, pick = '', level: Effort = 'low'
 }
 
 /* ---------- what is left today ---------- */
-export async function quota() {
-  const k = await aiKey()
+export async function quota(who: Who) {
+  const k = await aiKey(who)
   if (!k) return null
   const r = await fetch(base() + '/key', {
     headers: { Authorization: `Bearer ${k.key}` },

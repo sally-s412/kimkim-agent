@@ -137,12 +137,16 @@ describe('thinking levels', () => {
 })
 
 describe("Kim's voice", () => {
-  const none = { pay: null, kimpay: false, notes: false, bistro: false, calendar: false }
-  const said = instructions('personal', [], true, false, none, { off: [], style: 'natural' })
-  it('is the warm friend San San wrote, and never haughty', () => {
+  const none = { who: { id: 'owner', owner: true }, pay: null, kimpay: false, notes: false, bistro: false, calendar: false }
+  const said = instructions('Lan Anh', 'personal', [], true, false, none, { off: [], style: 'natural' })
+  it('is a warm friend, and never haughty', () => {
     expect(said).toContain('Luôn xưng "mình"')
     expect(said).toContain('nhẹ nhàng')
     expect(said).not.toMatch(/hơi kiêu|liếc xéo/)
+  })
+  it('knows only the person it is talking with', () => {
+    expect(said).toContain('trợ lý riêng của Lan Anh')
+    expect(said).not.toContain('San San')
   })
   it('does not send people to a Gmail switch that does not exist', () => {
     expect(said).toContain('chưa đọc được Gmail và chưa có chỗ nào để bật')

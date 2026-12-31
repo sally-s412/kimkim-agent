@@ -5,6 +5,7 @@ import { addDays, day } from '../../shared/dates'
 import { fold } from '../../shared/recall'
 import { inside, nextRange, rangeOf, type Range, type Unit } from './dates'
 import { AppError, at, call, dropPay, keepPay, payOf, type Pay } from './links'
+import type { Who } from '../who'
 
 const url = () => at('kimpay', APPS.kimpay.url) + '/api/cloud'
 async function ask(body: Record<string, unknown>, token?: string) {
@@ -16,21 +17,21 @@ async function ask(body: Record<string, unknown>, token?: string) {
 }
 
 /** Proves who the owner is. The password stays in the browser; only a value stretched from it arrives here. */
-export async function signIn(login: string, auth: string, code?: string) {
+export async function signIn(who: Who, login: string, auth: string, code?: string) {
   const { b, token } = await ask({ do: 'signin', login, auth, device: 'KimKim Agent', ...(code && { code }) })
   if (!token || typeof b.key !== 'string') throw new AppError('offline')
-  await keepPay({ login: String(b.login), token })
+  await keepPay(who, { login: String(b.login), token })
   return { key: b.key }
 }
 /** The browser opened the book's key and hands it over, to be sealed into this device's cookie. */
-export async function finish(book: string) {
-  const p = await payOf()
+export async function finish(who: Who, book: string) {
+  const p = await payOf(who)
   if (!p) throw new AppError('expired')
-  try { await pull(p.token, book, 1) } catch (e) { await signOut(); throw e instanceof AppError ? e : new AppError('wrong') }
-  await keepPay({ ...p, book })
+  try { await pull(p.token, book, 1) } catch (e) { await signOut(who); throw e instanceof AppError ? e : new AppError('wrong') }
+  await keepPay(who, { ...p, book })
 }
-export async function signOut() {
-  const p = await payOf()
+export async function signOut(who: Who) {
+  const p = await payOf(who)
   await dropPay()
   if (p) await ask({ do: 'signout' }, p.token).catch(() => {})
 }

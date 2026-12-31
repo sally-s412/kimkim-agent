@@ -3,6 +3,7 @@ import { Chat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyOps, type Op } from '../shared/ops'
+import type { Me } from '../shared/people'
 import { emptyWorkspace, uid, type ChatDoc, type KimMessage, type Space, type Workspace } from '../shared/types'
 import { dropLocal, keepLocal, recallLocal } from './local'
 
@@ -16,12 +17,17 @@ const Ctx = createContext<App | null>(null)
 export const useApp = () => use(Ctx)!
 
 export class SignedOut extends Error {}
+type Gate = { signedIn: boolean; ready: boolean; google?: boolean; need?: string; place?: string; me?: Me & { passkey?: boolean } }
+/** Whose page this is. Sent along, so the server refuses if someone else has signed in on this browser since. */
+let mine = ''
+const meHere = (): Me | null => { try { return JSON.parse(localStorage.getItem('kim-me') ?? 'null') } catch { return null } }
 /** All requests go through here, so an expired session always leads to the same place. */
 export async function api<T = unknown>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {}
   const r = await fetch(url, {
     ...rest,
-    ...(json === undefined ? {} : { method: rest.method ?? 'POST', body: JSON.stringify(json), headers: { 'content-type': 'application/json' } }),
+    ...(json === undefined ? {} : { method: rest.method ?? 'POST', body: JSON.stringify(json) }),
+    headers: { ...(json === undefined ? {} : { 'content-type': 'application/json' }), ...(mine && { 'x-kim-who': mine }) },
   })
   if (r.status === 401) throw new SignedOut()
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? 'offline')
@@ -42,7 +48,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function useAppState() {
   const [session, setSession] = useState<Session>('checking')
-  const [gate, setGate] = useState<{ ready: boolean; passkey: boolean; google?: boolean; need?: string; place?: string }>({ ready: true, passkey: false })
+  const [gate, setGate] = useState<Omit<Gate, 'signedIn' | 'me'>>({ ready: true })
+  const [me, setMe] = useState<Me>({ id: '', name: 'bạn', owner: false })
   const [space, setSpaceState] = useState<Space>('personal')
   const [spaces, setSpaces] = useState<Partial<Record<Space, Workspace>>>({})
   const [stale, setStale] = useState(false)
@@ -98,7 +105,31 @@ function useAppState() {
     setSpaces((all) => ({ ...all, [s]: pending.length ? applyOps(ws, pending) : ws }))
     void keepLocal('ws:' + s, ws)
   }, [])
-  const leave = useCallback(() => setSession('out'), [])
+  /** Opens the app for one person. Whatever this browser kept for anyone else goes first, unsent changes included. */
+  const enter = useCallback(async (next: Me & { passkey?: boolean }) => {
+    // Before there were other people, whatever a device kept was the owner's.
+    const last = meHere()?.id ?? (localStorage.getItem('kim-known') ? 'owner' : next.id)
+    const { passkey, ...who } = next
+    if (last !== next.id) await dropLocal()
+    if (mine && mine !== next.id) {
+      // Start clean: nothing of the last person may stay in this page's memory either.
+      queue.current = { personal: [], work: [] }
+      localStorage.setItem('kim-me', JSON.stringify(who))
+      return location.assign('/')
+    }
+    mine = next.id
+    localStorage.setItem('kim-me', JSON.stringify(who))
+    if (passkey) localStorage.setItem('kim-face', '1')
+    setMe(who)
+    setSession('in')
+  }, [])
+  const leave = useCallback(async () => {
+    const s = await fetch('/api/auth/login').then((r) => r.json() as Promise<Gate>, () => null)
+    // Someone else signed in on this browser, in another tab: show them their own things.
+    if (s?.signedIn && s.me && s.me.id !== mine) return enter(s.me)
+    if (s) setGate(s)
+    setSession('out')
+  }, [enter])
   const flush = useCallback(
     async (s: Space) => {
       if (busy.current[s]) return
@@ -113,7 +144,7 @@ function useAppState() {
           show(s, ws)
         }
       } catch (e) {
-        if (e instanceof SignedOut) leave()
+        if (e instanceof SignedOut) await leave()
         else if ((e as Error).message === 'invalid') queue.current[s].shift()
         else setStale(true)
       } finally {
@@ -138,7 +169,7 @@ function useAppState() {
         show(s, await api<Workspace>('/api/workspace?space=' + s))
         setStale(false)
       } catch (e) {
-        if (e instanceof SignedOut) leave()
+        if (e instanceof SignedOut) void leave()
         else setStale(true)
       }
     },
@@ -160,17 +191,20 @@ function useAppState() {
   useEffect(() => {
     const saved = localStorage.getItem('kim-space')
     if (saved === 'work') setSpaceState('work')
-    api<{ signedIn: boolean; ready: boolean; passkey: boolean; google?: boolean; need?: string; place?: string }>('/api/auth/login')
+    api<Gate>('/api/auth/login')
       .then((s) => {
         setGate(s)
-        setSession(s.signedIn ? 'in' : 'out')
+        if (s.signedIn && s.me) return enter(s.me)
+        setSession('out')
       })
       .catch(() => {
         // Offline: a device that was signed in may still read its own copy.
         setStale(true)
+        const last = meHere()
+        if (last) { mine = last.id; setMe(last) }
         setSession(localStorage.getItem('kim-known') ? 'in' : 'out')
       })
-  }, [])
+  }, [enter])
   useEffect(() => {
     if (session !== 'in') return
     localStorage.setItem('kim-known', '1')
@@ -237,6 +271,7 @@ function useAppState() {
             chat.run = uid()
             const { model = '', effort = 'low', style = 'natural', off = [] } = settings.current[s] ?? {}
             return {
+              headers: { 'x-kim-who': mine },
               body: {
                 space: s,
                 chatId: id,
@@ -251,7 +286,7 @@ function useAppState() {
         }),
         onError: (e) => {
           const t = troubleIn(e)
-          if (t === 'signed-out') leave()
+          if (t === 'signed-out') void leave()
           if (t === 'offline' && !temporary) void recover()
           if (t === 'quota' || t === 'connect') void refreshAi(true)
         },
@@ -277,7 +312,7 @@ function useAppState() {
         void keepLocal('chat:' + id, doc.messages.slice(-60))
         return chatFor(id, doc.messages)
       } catch (e) {
-        if (e instanceof SignedOut) leave()
+        if (e instanceof SignedOut) void leave()
         const local = await kept
         if (local?.length) return chatFor(id, local)
         throw e
@@ -290,10 +325,18 @@ function useAppState() {
     void dropLocal('chat:' + id)
   }, [])
 
-  const signIn = useCallback(() => setSession('in'), [])
-  const signOut = useCallback(async (everywhere = false) => {
-    await fetch('/api/auth/logout' + (everywhere ? '?everywhere' : ''), { method: 'POST' }).catch(() => {})
+  const signIn = useCallback(async () => {
+    const s = await api<Gate>('/api/auth/login').catch(() => null)
+    if (s?.me) await enter(s.me)
+  }, [enter])
+  const rename = useCallback(async (name: string) => {
+    const r = await api<{ name: string }>('/api/me', { method: 'PATCH', json: { name } })
+    setMe((old) => { const next = { ...old, name: r.name }; localStorage.setItem('kim-me', JSON.stringify(next)); return next })
+  }, [])
+  const signOut = useCallback(async (everywhere = false, already = false) => {
+    if (!already) await fetch('/api/auth/logout' + (everywhere ? '?everywhere' : ''), { method: 'POST' }).catch(() => {})
     localStorage.removeItem('kim-known')
+    localStorage.removeItem('kim-me')
     chats.current.clear()
     queue.current = { personal: [], work: [] }
     await dropLocal()
@@ -305,10 +348,10 @@ function useAppState() {
   const ws = spaces[space]
   return useMemo(
     () => ({
-      session, gate, space, setSpace, ws: ws ?? emptyWorkspace(), loaded: !!ws, stale, act, refresh: () => refresh(space), ai, refreshAi, path, go,
+      session, gate, me, rename, space, setSpace, ws: ws ?? emptyWorkspace(), loaded: !!ws, stale, act, refresh: () => refresh(space), ai, refreshAi, path, go,
       theme, setTheme, toasts, toast, dismiss, palette, setPalette, drawer, setDrawer, chatFor, openChat, forgetChat, signIn, signOut,
     }),
-    [session, gate, space, setSpace, ws, stale, act, refresh, ai, refreshAi, path, go, theme, setTheme, toasts, toast, dismiss, palette, drawer, chatFor, openChat, forgetChat, signIn, signOut],
+    [session, gate, me, rename, space, setSpace, ws, stale, act, refresh, ai, refreshAi, path, go, theme, setTheme, toasts, toast, dismiss, palette, drawer, chatFor, openChat, forgetChat, signIn, signOut],
   )
 }
 export function AppProvider({ children }: { children: ReactNode }) {

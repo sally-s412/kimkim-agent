@@ -8,11 +8,12 @@ import { events } from './calendar'
 import { expenseLink, hidden, openBook, spending } from './kimpay'
 import { AppError, keepPay, links, payOf, type Pay } from './links'
 import { searchNotes } from './notes'
+import type { Who } from '../who'
 
-export async function status(): Promise<AppStatus> {
-  const [all, pay] = await Promise.all([links(), payOf()])
+export async function status(who: Who): Promise<AppStatus> {
+  const [all, pay] = await Promise.all([links(who), payOf(who)])
   // A phone in daily use stays connected: the device's cookie is renewed about once a week.
-  if (pay?.book && Date.now() / 1000 - pay.iat > 7 * 86_400) await keepPay(pay)
+  if (pay?.book && Date.now() / 1000 - pay.iat > 7 * 86_400) await keepPay(who, pay)
   const one = (app: string) => all.find((l) => l.app === app)
   const bistro = one('bistro'), notes = one('notes')
   return {
@@ -24,15 +25,15 @@ export async function status(): Promise<AppStatus> {
 }
 
 /** Read once, while the request's cookies are at hand; the tools below run later, inside the stream. */
-export type Reach = { pay: Pay | null; kimpay: boolean; notes: boolean; bistro: boolean; calendar: boolean }
-export async function reach(): Promise<Reach> {
+export type Reach = { who: Who; pay: Pay | null; kimpay: boolean; notes: boolean; bistro: boolean; calendar: boolean }
+export async function reach(who: Who): Promise<Reach> {
   try {
-    const [all, pay] = await Promise.all([links(), payOf()])
+    const [all, pay] = await Promise.all([links(who), payOf(who)])
     const has = (app: string) => all.some((l) => l.app === app)
-    return { pay, kimpay: !!pay?.book, notes: has('notes'), bistro: has('bistro'), calendar: has('calendar') }
+    return { who, pay, kimpay: !!pay?.book, notes: has('notes'), bistro: has('bistro'), calendar: has('calendar') }
   } catch {
     // Other apps being out of reach must never stop a conversation.
-    return { pay: null, kimpay: false, notes: false, bistro: false, calendar: false }
+    return { who, pay: null, kimpay: false, notes: false, bistro: false, calendar: false }
   }
 }
 
@@ -74,23 +75,23 @@ export function appTools(r: Reach) {
     see_meals: tool({
       description: 'Xem bữa sáng, trưa, tối của một ngày trong KimKim Bistro. pantry là true thì xem thêm đồ đang có trong bếp.',
       inputSchema: z.object({ date: date.optional(), pantry: z.boolean().optional() }),
-      execute: ({ date: d, pantry }): Promise<MealsOut | Failed> => honest('bistro', () => meals(d, pantry)),
+      execute: ({ date: d, pantry }): Promise<MealsOut | Failed> => honest('bistro', () => meals(r.who, d, pantry)),
     }),
     search_notes: tool({
       description: 'Tìm trong ghi chú KimNotes của người dùng. Dùng vài từ khoá đặc trưng, không viết cả câu hỏi.',
       inputSchema: z.object({ query: z.string().min(1).max(200) }),
-      execute: ({ query }): Promise<NotesOut | Failed> => honest('notes', () => searchNotes(query)),
+      execute: ({ query }): Promise<NotesOut | Failed> => honest('notes', () => searchNotes(r.who, query)),
     }),
     see_events: tool({
       description: 'Xem sự kiện trong lịch Google, Outlook hoặc iCloud mà người dùng đã kết nối. Chỉ xem được, không sửa được. Tối đa 92 ngày một lần.',
       inputSchema: z.object({ from: date.optional(), to: date.optional() }),
-      execute: ({ from, to }): Promise<EventsOut | Failed> => honest('calendar', () => span(from, to)),
+      execute: ({ from, to }): Promise<EventsOut | Failed> => honest('calendar', () => span(r.who, from, to)),
     }),
   }
 }
-export function span(from = day(), to = from) {
+export function span(who: Who, from = day(), to = from) {
   const stop = to < from ? from : to
-  return events(from, stop > addDays(from, 92) ? addDays(from, 92) : stop)
+  return events(who, from, stop > addDays(from, 92) ? addDays(from, 92) : stop)
 }
 /** Only what is really connected is offered to the model. Filling in an expense needs no connection. */
 export const usable = (r: Reach) => ({ see_spending: r.kimpay, log_expense: true, see_meals: r.bistro, search_notes: r.notes, see_events: r.calendar })
@@ -107,12 +108,12 @@ export function appsBrief(r: Reach) {
 }
 
 const HOUR = { sang: 10, trua: 14, toi: 24 }
-export async function glance(): Promise<Glance> {
-  const r = await reach()
+export async function glance(who: Who): Promise<Glance> {
+  const r = await reach(who)
   const today = day(), now = clock(), hour = Number(now.slice(0, 2))
   const quiet = <T,>(p: Promise<T>) => p.catch(() => null)
   const [cal, food, book] = await Promise.all([
-    r.calendar ? quiet(events(today, today)) : null, r.bistro ? quiet(meals(today)) : null, r.kimpay ? quiet(openBook(r.pay)) : null,
+    r.calendar ? quiet(events(who, today, today)) : null, r.bistro ? quiet(meals(who, today)) : null, r.kimpay ? quiet(openBook(r.pay)) : null,
   ])
   const ahead = (e: CalEvent) => e.allDay || e.end < e.time || e.end > now
   const spent = book && !hidden(book) ? spending(book, { from: today, to: today }).spent : 0

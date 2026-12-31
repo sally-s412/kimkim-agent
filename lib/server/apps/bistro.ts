@@ -3,6 +3,7 @@ import { createDecipheriv, hkdfSync } from 'node:crypto'
 import { APPS, type Meal, type MealsOut } from '../../shared/apps'
 import { day } from '../../shared/dates'
 import { AppError, at, call, connect, secretsOf, type Link } from './links'
+import type { Who } from '../who'
 import names from './bistro-names.json'
 
 const DISHES = names.dishes as unknown as Record<string, [string, number?]>
@@ -21,13 +22,13 @@ async function read(k: Link['bistro']): Promise<State> {
   return JSON.parse(Buffer.concat([open.update(raw.subarray(12, -16)), open.final()]).toString()) as State
 }
 
-export async function connectBistro(typed: string) {
+export async function connectBistro(who: Who, typed: string) {
   const code = typed.toUpperCase().replace(/[^A-Z0-9]/g, '')
   if (!/^[2-9A-HJ-NP-Z]{24}$/.test(code)) throw new AppError('bad')
   const bits = (info: string) => Buffer.from(hkdfSync('sha256', code, '', 'kimkim-bistro/' + info, 32)).toString('base64url')
   const k = { auth: bits('auth'), box: bits('box') }
   await read(k)
-  await connect('bistro', 'bistro', APPS.bistro.name, k)
+  await connect(who, 'bistro', 'bistro', APPS.bistro.name, k)
 }
 
 export function mealsOn(s: State, date: string): Meal[] {
@@ -39,8 +40,8 @@ export function mealsOn(s: State, date: string): Meal[] {
     return id ? [{ meal, ...dish(id), state: ate ? 'eaten' : s.plans?.[key] ? 'chosen' : 'suggested' }] : []
   })
 }
-export async function meals(date = day(), pantry = false): Promise<MealsOut | null> {
-  const [k] = await secretsOf('bistro')
+export async function meals(who: Who, date = day(), pantry = false): Promise<MealsOut | null> {
+  const [k] = await secretsOf(who, 'bistro')
   if (!k) return null
   const s = await read(k)
   const items = pantry && s.pantry && !s.pantry.sample ? Object.entries(s.pantry.items) : null

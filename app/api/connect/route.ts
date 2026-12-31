@@ -17,8 +17,8 @@ const back = (req: NextRequest, result: string) => {
 }
 
 export async function POST(req: NextRequest) {
-  const no = await guard(req)
-  if (no) return no
+  const me = await guard(req)
+  if (me instanceof Response) return me
   const verifier = randomBytes(32).toString('base64url')
   const state = randomBytes(24).toString('base64url')
   const url = new URL((!process.env.VERCEL && process.env.KIM_TEST_AI_URL ? aiBase() : 'https://openrouter.ai') + '/auth')
@@ -33,24 +33,26 @@ export async function POST(req: NextRequest) {
     expiration: '1-year',
   }).toString()
   const r = NextResponse.redirect(url, { status: 303, headers: { 'cache-control': 'no-store' } })
-  r.cookies.set(STATE, await seal('connect', { state, verifier }, '15m'), { ...cookie, maxAge: 900 })
+  r.cookies.set(STATE, await seal('connect', { state, verifier, who: me.id }, '15m'), { ...cookie, maxAge: 900 })
   return r
 }
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams
   if (!q.has('code') && !q.has('error')) {
-    const no = await guard(req)
-    if (no) return no
+    const me = await guard(req)
+    if (me instanceof Response) return me
     if (q.has('models')) return modelList().then((m) => json(m), () => json({ error: 'unverified' }, 503))
-    const k = await aiKey().catch(() => null)
+    const k = await aiKey(me).catch(() => null)
     if (!q.has('check')) return json({ connected: !!k, source: k?.source, allowTraining: !!k?.allowTraining })
-    return json({ connected: !!k, source: k?.source, allowTraining: !!k?.allowTraining, quota: k ? await quota() : null })
+    return json({ connected: !!k, source: k?.source, allowTraining: !!k?.allowTraining, quota: k ? await quota(me) : null })
   }
-  if (!(await signedIn())) return back(req, 'retry')
+  const me = await signedIn()
+  if (!me) return back(req, 'retry')
   if (q.has('error')) return back(req, 'cancel')
-  const saved = await open<{ state: string; verifier: string }>('connect', req.cookies.get(STATE)?.value)
-  if (!saved || q.get('state') !== saved.state) return back(req, 'retry')
+  const saved = await open<{ state: string; verifier: string; who: string }>('connect', req.cookies.get(STATE)?.value)
+  // The key goes only to the person who asked for it, even if someone else signed in meanwhile.
+  if (!saved || q.get('state') !== saved.state || saved.who !== me.id) return back(req, 'retry')
   try {
     const r = await fetch(aiBase() + '/auth/keys', {
       method: 'POST',
@@ -62,7 +64,7 @@ export async function GET(req: NextRequest) {
     })
     const key = r.ok ? (await r.json()).key : null
     if (typeof key !== 'string' || !key.startsWith('sk-or-')) return back(req, 'retry')
-    await saveKey(key)
+    await saveKey(me, key)
     return back(req, 'ok')
   } catch {
     return back(req, 'retry')
@@ -70,14 +72,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const no = await guard(req)
-  if (no) return no
-  await setAllowTraining((await req.json().catch(() => ({}))).allowTraining === true)
+  const me = await guard(req)
+  if (me instanceof Response) return me
+  await setAllowTraining(me, (await req.json().catch(() => ({}))).allowTraining === true)
   return json({ ok: true })
 }
 export async function DELETE(req: NextRequest) {
-  const no = await guard(req)
-  if (no) return no
-  await forgetKey()
+  const me = await guard(req)
+  if (me instanceof Response) return me
+  await forgetKey(me)
   return json({ ok: true })
 }

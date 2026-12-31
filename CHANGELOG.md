@@ -1,5 +1,16 @@
 # Thay đổi
 
+## 4.4.0 (31/12/2026)
+
+**Mỗi người một tài khoản.** Chủ nhà mời bằng email trong Cài đặt, mục Mọi người. Người được mời đăng nhập bằng Google.
+
+- Việc, trí nhớ, trò chuyện, ảnh, tên gọi, khuôn mặt hoặc vân tay, kết nối AI và ứng dụng khác đều riêng từng người.
+- Dữ liệu của chủ nhà ở nguyên chỗ cũ, không phải chuyển.
+- Mỗi người tự kết nối OpenRouter miễn phí của mình. Khoá đặt trên máy chủ chỉ dành cho chủ nhà.
+- Chủ nhà gỡ một người, hoặc người đó tự xoá tài khoản, thì toàn bộ dữ liệu của họ bị xoá.
+- Hai người dùng chung một trình duyệt không thấy và không ghi nhầm vào của nhau.
+- Đổi được tên Kim gọi bạn. Mật mã nay là lối vào riêng của chủ nhà, nằm sau một nút.
+
 ## 4.3.0 (31/12/2026)
 
 - **Đăng nhập bằng Google**, qua Firebase như KimPay. Liên kết một lần trong Cài đặt, sau đó mở KimKim bằng đúng tài khoản đó. Tài khoản khác bị từ chối. Mật mã và khuôn mặt, vân tay vẫn dùng được.

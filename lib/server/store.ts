@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { BlobNotFoundError, BlobPreconditionFailedError, del, get, put } from '@vercel/blob'
+import { BlobNotFoundError, BlobPreconditionFailedError, del, get, list, put } from '@vercel/blob'
 
 export class Conflict extends Error {}
 export type Stored = { body: Buffer; etag: string; type: string }
@@ -11,7 +11,11 @@ type Store = {
   /** etag null means "must not exist yet"; undefined means "overwrite". */
   write(key: string, body: Buffer | string, etag?: string | null, type?: string): Promise<string>
   remove(key: string): Promise<void>
+  /** Everything under a member's folder. Refuses any other place. */
+  clear(folder: string): Promise<void>
 }
+const MEMBER_FOLDER = /^kim-v4(-preview)?\/u\/u[0-9a-f]{24}\/$/
+const onlyMember = (folder: string) => { if (!MEMBER_FOLDER.test(folder)) throw new Error('Not a member folder') }
 
 /** Production data and preview data never share a folder. */
 export const root = () => (process.env.VERCEL_ENV === 'production' || !process.env.VERCEL ? 'kim-v4/' : 'kim-v4-preview/')
@@ -50,6 +54,14 @@ const blob: Store = {
   async remove(key) {
     await del(key)
   },
+  async clear(folder) {
+    onlyMember(folder)
+    for (;;) {
+      const { blobs, hasMore } = await list({ prefix: folder, limit: 1000 })
+      if (blobs.length) await del(blobs.map((b) => b.pathname))
+      if (!hasMore) return
+    }
+  },
 }
 
 /** Local folder used for development and tests, when no Blob store is connected. */
@@ -82,6 +94,10 @@ const disk: Store = {
   },
   async remove(key) {
     await rm(path.join(/*turbopackIgnore: true*/ dir(), key), { force: true })
+  },
+  async clear(folder) {
+    onlyMember(folder)
+    await rm(path.join(/*turbopackIgnore: true*/ dir(), folder), { recursive: true, force: true })
   },
 }
 

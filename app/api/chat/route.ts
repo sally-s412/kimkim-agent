@@ -5,10 +5,11 @@ import {
 import { after } from 'next/server'
 import { z } from 'zod'
 import { reach, usable } from '@/lib/server/apps'
-import { guard, json } from '@/lib/server/auth'
+import { guard, json, meOf } from '@/lib/server/auth'
 import { answeredBy, detailOf, kimModel, troubleOf } from '@/lib/server/free-models'
 import { quickCommand, sayQuick } from '@/lib/server/quick'
 import { instructions, kimTools, type TasksOut } from '@/lib/server/tools'
+import type { Who } from '@/lib/server/who'
 import { loadChat, loadWorkspace, mutate, readFile, updateChat } from '@/lib/server/workspace'
 import { effortSchema, modelSchema, pluginSchema, styleSchema } from '@/lib/shared/choice'
 import { day } from '@/lib/shared/dates'
@@ -54,7 +55,7 @@ const titleOf = (m: KimMessage) => {
 }
 
 /** Recent turns within a fixed budget. Old attachments shrink, old images are dropped. */
-async function forModel(messages: KimMessage[]): Promise<ModelMessage[]> {
+async function forModel(who: Who, messages: KimMessage[]): Promise<ModelMessage[]> {
   let budget = 60_000
   const kept: KimMessage[] = []
   for (const m of messages.slice(-30).reverse()) {
@@ -68,7 +69,7 @@ async function forModel(messages: KimMessage[]): Promise<ModelMessage[]> {
         if (p.type === 'file') {
           if (kept.length > 4) return { type: 'text', text: '[ảnh đã gửi trước đó]' }
           if (p.url.startsWith('data:')) return p
-          const f = await readFile(p.url.slice('/api/files/'.length))
+          const f = await readFile(who, p.url.slice('/api/files/'.length))
           return f ? { ...p, url: `data:image/jpeg;base64,${f.body.toString('base64')}` } : { type: 'text', text: '[ảnh không còn]' }
         }
         return p.type === 'reasoning' ? null : p
@@ -85,8 +86,8 @@ async function forModel(messages: KimMessage[]): Promise<ModelMessage[]> {
 }
 
 export async function POST(req: Request) {
-  const no = await guard(req)
-  if (no) return no
+  const me = await guard(req)
+  if (me instanceof Response) return me
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return json({ error: 'length' }, 400)
   const { space, chatId, afterId, temporary, run, choice } = parsed.data
@@ -95,7 +96,7 @@ export async function POST(req: Request) {
   let before: KimMessage[]
   if (temporary) before = temporary.map((m) => ({ id: m.id, role: m.role, parts: [{ type: 'text', text: m.text }] }))
   else {
-    const { doc } = await loadChat(space, chatId)
+    const { doc } = await loadChat(me, space, chatId)
     const at = afterId === null ? -1 : doc.messages.findIndex((m) => m.id === afterId)
     // A message we never stored (its reply failed) is simply not part of the history.
     before = afterId !== null && at < 0 ? doc.messages : doc.messages.slice(0, at + 1)
@@ -112,7 +113,7 @@ export async function POST(req: Request) {
       if (temporary || !reply.parts.some((p) => p.type !== 'step-start' && p.type !== 'reasoning')) return
       const clean = { ...reply, parts: reply.parts.filter((p) => p.type !== 'reasoning') }
       let stopped = false
-      await updateChat(space, chatId, (d) => {
+      await updateChat(me, space, chatId, (d) => {
         // The person pressed stop: what they kept on screen is the answer.
         if (d.stopped?.includes(run)) {
           stopped = true
@@ -121,10 +122,10 @@ export async function POST(req: Request) {
         return { id: chatId, messages: [...messages, clean], stopped: d.stopped }
       })
       if (stopped) return
-      const { ws } = await loadWorkspace(space)
+      const { ws } = await loadWorkspace(me, space)
       const known = ws.chats.find((c) => c.id === chatId)
       if (!known || known.legacy || Date.now() - known.at > 10 * 60_000)
-        await mutate(space, [{ op: 'chat.put', id: chatId, title: titleOf(messages[0]), at: Date.now() }])
+        await mutate(me, space, [{ op: 'chat.put', id: chatId, title: titleOf(messages[0]), at: Date.now() }])
     } catch (e) {
       console.error('save failed', (e as Error).message)
     } finally {
@@ -134,8 +135,8 @@ export async function POST(req: Request) {
   const respond = (stream: ReturnType<typeof createUIMessageStream<KimMessage>>) =>
     createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream, headers: { 'cache-control': 'no-store' } })
 
-  const apps = await reach()
-  const tools = kimTools(space, chatId, apps)
+  const apps = await reach(me)
+  const tools = kimTools(me, space, chatId, apps)
   const question = plain(message)
   const found = temporary || message.parts.some((p) => p.type !== 'text') ? null : quickCommand(question, day())
   const quick = !found || choice.off.includes(found.plugin) || (found.plugin === 'apps' && !usable(apps)[found.tool as 'see_events']) ? null : found
@@ -166,7 +167,7 @@ export async function POST(req: Request) {
 
   try {
     const vision = messages.slice(-5).some((m) => m.parts.some((p) => p.type === 'file'))
-    const [model, { ws }] = await Promise.all([kimModel(vision, choice.model, choice.effort), loadWorkspace(space)])
+    const [{ name }, model, { ws }] = await Promise.all([meOf(me), kimModel(me, vision, choice.model, choice.effort), loadWorkspace(me, space)])
     if (!model) {
       settle()
       return json({ error: 'connect' }, 409)
@@ -183,8 +184,8 @@ export async function POST(req: Request) {
     }
     const result = streamText({
       model,
-      instructions: instructions(space as Space, used, memory, !!temporary, apps, choice),
-      messages: await forModel(messages),
+      instructions: instructions(name, space as Space, used, memory, !!temporary, apps, choice),
+      messages: await forModel(me, messages),
       tools: temporary || !Object.keys(active).length ? undefined : (active as typeof tools),
       // One request answers most turns: stop as soon as Kim has both acted and spoken.
       stopWhen: [

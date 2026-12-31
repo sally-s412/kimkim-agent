@@ -2,22 +2,23 @@ import 'server-only'
 import { APPS, type NotesOut } from '../../shared/apps'
 import { fold } from '../../shared/recall'
 import { AppError, at, call, connect, disconnect, secretsOf } from './links'
+import type { Who } from '../who'
 
 const url = () => at('notes', APPS.notes.url) + '/api/sync'
 const own = (token: string) => ({ cookie: `kim_session=${token}`, 'x-kim-sync': '1' })
 
-export async function connectNotes(email: string, password: string) {
+export async function connectNotes(who: Who, email: string, password: string) {
   const r = await call(url() + '?op=login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-kim-sync': '1' }, body: JSON.stringify({ email, password }) })
   const token = r.headers.get('set-cookie')?.match(/kim_session=([^;]+)/)?.[1]
   if (!r.ok || !token) throw new AppError(r.status === 429 ? 'slow' : r.status === 401 || r.status === 400 ? 'wrong' : 'offline')
-  await disconnectNotes()
-  await connect('notes', 'notes', email.trim().toLowerCase(), { token })
+  await disconnectNotes(who)
+  await connect(who, 'notes', 'notes', email.trim().toLowerCase(), { token })
 }
-export async function disconnectNotes() {
-  const [k] = await secretsOf('notes')
+export async function disconnectNotes(who: Who) {
+  const [k] = await secretsOf(who, 'notes')
   if (!k) return
-  await disconnect('notes')
-  shelf = null
+  await disconnect(who, 'notes')
+  shelves.delete(k.token)
   await call(url() + '?op=logout', { method: 'POST', headers: { ...own(k.token), 'content-type': 'application/json' }, body: '{}' }).catch(() => {})
 }
 
@@ -26,7 +27,8 @@ type Row = { kind: string; id: string; notebookId: string; data: Record<string, 
 type Book = { title: string; shut: boolean; locked?: boolean }
 export type Page = { book: string; title: string; text: string; seek: string; at: number; gone: boolean }
 type Shelf = { token: string; cursor: number; books: Map<string, Book>; pages: Map<string, Page> }
-let shelf: Shelf | null = null
+/** One shelf per connected account, a few at a time. */
+const shelves = new Map<string, Shelf>()
 
 const plain = (html = '') => html.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
 type Block = { type: string; html?: string; rows?: string[][]; caption?: string }
@@ -43,7 +45,7 @@ function placeIn(text: string, folded: number) {
   return i
 }
 async function fresh(token: string): Promise<{ s: Shelf; partial: boolean }> {
-  const s: Shelf = shelf?.token === token ? shelf : { token, cursor: 0, books: new Map(), pages: new Map() }
+  const s: Shelf = shelves.get(token) ?? { token, cursor: 0, books: new Map(), pages: new Map() }
   const stop = Date.now() + 25_000
   let again = false
   for (;;) {
@@ -70,8 +72,9 @@ async function fresh(token: string): Promise<{ s: Shelf; partial: boolean }> {
       }
     }
     s.cursor = b.cursor
-    shelf = s
-    if (again) { shelf = null; return fresh(token) }
+    if (shelves.size > 5 && !shelves.has(token)) shelves.clear()
+    shelves.set(token, s)
+    if (again) { shelves.delete(token); return fresh(token) }
     if (!b.more) return { s, partial: false }
     if (Date.now() > stop) return { s, partial: true }
   }
@@ -94,8 +97,8 @@ export function find(s: Pick<Shelf, 'books' | 'pages'>, query: string): NotesOut
   })
   return hits.sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 6).map(({ score: _, ...x }) => x)
 }
-export async function searchNotes(query: string): Promise<NotesOut | null> {
-  const [k] = await secretsOf('notes')
+export async function searchNotes(who: Who, query: string): Promise<NotesOut | null> {
+  const [k] = await secretsOf(who, 'notes')
   if (!k) return null
   const { s, partial } = await fresh(k.token)
   return { query, found: find(s, query), ...(partial && { partial }) }

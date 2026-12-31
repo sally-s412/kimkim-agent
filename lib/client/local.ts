@@ -29,9 +29,12 @@ export async function keepLocal(key: string, value: unknown) {
 }
 export async function dropLocal(key?: string) {
   try {
-    const s = (await open()).transaction('kv', 'readwrite').objectStore('kv')
+    const t = (await open()).transaction('kv', 'readwrite')
+    const s = t.objectStore('kv')
     if (key) s.delete(key)
     else s.clear()
+    // Waits until it is really gone, since the page may close right after.
+    await new Promise<void>((ok) => { t.oncomplete = t.onerror = t.onabort = () => ok() })
   } catch {}
   if (!key) for (const k of Object.keys(localStorage)) if (k.startsWith('kim-draft')) localStorage.removeItem(k)
 }

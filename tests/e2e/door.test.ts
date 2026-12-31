@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { PASS, start, type App } from './harness'
 
 let app: App
-beforeAll(async () => { app = await start(4100) })
+beforeAll(async () => { app = await start(4100, {}, { google: false }) })
 afterAll(() => app.stop())
 
 it('names the setting that is missing instead of blaming the passcode', async () => {
@@ -25,12 +25,12 @@ it('names the setting that is missing instead of blaming the passcode', async ()
   await p.fill('input[type=password]', PASS)
   await p.click('[aria-label="Mở cửa"]')
   await p.waitForSelector('text=không phải do mật mã')
-  await p.route('**/api/auth/login', (r) => r.fulfill({ json: { signedIn: false, ready: false, passkey: false, need: 'passcode', place: 'Preview' } }))
+  await p.route('**/api/auth/login', (r) => r.fulfill({ json: { signedIn: false, ready: false, need: 'passcode', place: 'Preview' } }))
   await p.reload()
   await p.waitForSelector('text=thêm biến đó cho Preview')
 })
 it('gives nothing to a visitor who is not signed in', async () => {
-  const doors: [string, string][] = [['GET', '/api/workspace'], ['POST', '/api/workspace'], ['POST', '/api/chat'], ['GET', '/api/chats/x'], ['PUT', '/api/chats/x'], ['DELETE', '/api/chats/x'], ['GET', '/api/connect'], ['POST', '/api/connect'], ['PATCH', '/api/connect'], ['DELETE', '/api/connect'], ['POST', '/api/files'], ['GET', '/api/files/x'], ['GET', '/api/auth/passkey'], ['DELETE', '/api/auth/passkey?id=x'], ['POST', '/api/auth/logout'], ['GET', '/api/auth/google'], ['DELETE', '/api/auth/google'], ['POST', '/api/auth/google?link'], ['GET', '/api/apps'], ['GET', '/api/apps?glance'], ['POST', '/api/apps'], ['DELETE', '/api/apps?app=kimpay']]
+  const doors: [string, string][] = [['GET', '/api/workspace'], ['POST', '/api/workspace'], ['POST', '/api/chat'], ['GET', '/api/chats/x'], ['PUT', '/api/chats/x'], ['DELETE', '/api/chats/x'], ['GET', '/api/connect'], ['POST', '/api/connect'], ['PATCH', '/api/connect'], ['DELETE', '/api/connect'], ['POST', '/api/files'], ['GET', '/api/files/x'], ['GET', '/api/auth/passkey'], ['DELETE', '/api/auth/passkey?id=x'], ['POST', '/api/auth/logout'], ['GET', '/api/people'], ['POST', '/api/people'], ['DELETE', '/api/people?id=u000000000000000000000000'], ['PATCH', '/api/me'], ['DELETE', '/api/me'], ['GET', '/api/auth/google'], ['DELETE', '/api/auth/google'], ['POST', '/api/auth/google?link'], ['GET', '/api/apps'], ['GET', '/api/apps?glance'], ['POST', '/api/apps'], ['DELETE', '/api/apps?app=kimpay']]
   for (const [method, url] of doors) expect([url, method, (await fetch(app.base + url, { method, headers: { origin: app.base } })).status]).toEqual([url, method, 401])
 })
 it('refuses writes that come from another site', async () => {

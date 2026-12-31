@@ -15,7 +15,7 @@ export const PAGES = [
 ] as const
 
 export function Sidebar({ onNew, current }: { onNew(): void; current?: string }) {
-  const { ws, path, go, space, setSpace, drawer, setDrawer, setPalette, ai } = useApp()
+  const { ws, path, go, space, setSpace, drawer, setDrawer, setPalette, ai, me } = useApp()
   const [archive, setArchive] = useState(false)
   const [menu, setMenu] = useState<ChatInfo | null>(null)
   const ref = useRef<HTMLElement>(null)
@@ -76,7 +76,7 @@ export function Sidebar({ onNew, current }: { onNew(): void; current?: string })
         {(archived > 0 || archive) && <button className="link" onClick={() => setArchive(!archive)}><Archive />{archive ? 'Quay lại' : `Đã lưu trữ (${archived})`}</button>}
       </div>
       <button className="me" aria-current={path === '/settings' ? 'page' : undefined} onClick={() => go('/settings')} aria-label="Cài đặt">
-        <i>S</i><span><b>San San</b><small>{!ai?.connected ? 'Chưa kết nối AI' : ai.quota?.ok && ai.quota.remaining !== null ? `Còn ${ai.quota.remaining} lượt hôm nay` : 'Miễn phí'}</small></span><Settings2 />
+        <i>{me.name.charAt(0).toUpperCase()}</i><span><b>{me.name}</b><small>{!ai?.connected ? 'Chưa kết nối AI' : ai.quota?.ok && ai.quota.remaining !== null ? `Còn ${ai.quota.remaining} lượt hôm nay` : 'Miễn phí'}</small></span><Settings2 />
       </button>
       {menu && <ChatMenu chat={menu} onClose={() => setMenu(null)} />}
     </aside>

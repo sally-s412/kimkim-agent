@@ -26,9 +26,9 @@ describe('moments worth a picture', () => {
   it('dresses for the seasons', () => expect([season('2027-02-05'), season('2026-10-31'), season('2026-07-01')]).toEqual(['tet', 'halloween', null]))
   it('counts late work as today and ignores work without a day', () => expect(todayOf(ws({ tasks: [task({ date: '2026-12-01' }), task({ date: '' }), task({ date: '2026-12-31' })] }), now).open).toHaveLength(1))
   it('says what the card cannot', () => {
-    expect(greeting(ws({ tasks: [task({ time: '10:40' })] }), now).line).toBe('Còn 40 phút nữa là tới “Họp”.')
-    expect(greeting(ws({ tasks: [task({}), task({})] }), now).line).toContain('2 việc')
-    expect(greeting(ws({ tasks: [done] }), now).line).toContain('giỏi quá')
+    expect(greeting(ws({ tasks: [task({ time: '10:40' })] }), 'Lan Anh', now).line).toBe('Còn 40 phút nữa là tới “Họp”.')
+    expect(greeting(ws({ tasks: [task({}), task({})] }), 'Lan Anh', now).line).toContain('2 việc')
+    expect(greeting(ws({ tasks: [done] }), 'Lan Anh', now).line).toContain('giỏi quá')
     expect(hints(ws(), now)).toHaveLength(3)
   })
 })

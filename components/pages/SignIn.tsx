@@ -16,9 +16,9 @@ const NEED: Record<string, string> = {
 }
 
 const GOOGLE: Record<string, string> = {
-  other: 'Tài khoản Google này chưa được liên kết với KimKim. Bạn chọn đúng tài khoản, hoặc dùng mật mã nhé.',
+  other: 'Tài khoản Google này chưa được mời. Bạn nhờ chủ nhà mời đúng email này rồi đăng nhập lại nhé.',
   cancel: 'Bạn đã dừng đăng nhập Google. Lúc nào cần thì thử lại nhé.',
-  retry: 'Đăng nhập Google chưa xong. Bạn thử lại, hoặc dùng mật mã nhé.',
+  retry: 'Đăng nhập Google chưa xong. Bạn thử lại giúp mình nhé.',
 }
 
 export function SignIn() {
@@ -28,16 +28,18 @@ export function SignIn() {
   const [mood, setMood] = useState<Mood>('idle')
   const [shown, setShown] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [byCode, setByCode] = useState(false)
+  const [hasFace, setHasFace] = useState(false)
   const [part, setPart] = useState('morning')
   const kim = useRef<KimHandle>(null)
-  useEffect(() => setPart(partOfDay()), [])
+  useEffect(() => { setPart(partOfDay()); setHasFace(!!localStorage.getItem('kim-face')) }, [])
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('google')
     if (!q) return
     history.replaceState(null, '', '/')
     if (GOOGLE[q]) { setSaid(GOOGLE[q]); setMood('skeptical') }
   }, [])
-  const welcome = () => { setMood('success'); setTimeout(signIn, 420) }
+  const welcome = () => { setMood('success'); setTimeout(() => void signIn(), 420) }
   const enter = async () => {
     if (!code || busy) return
     setBusy(true)
@@ -52,9 +54,10 @@ export function SignIn() {
     try {
       const options = await api<Parameters<typeof startAuthentication>[0]['optionsJSON']>('/api/auth/passkey?step=login-options', { method: 'POST' })
       await api('/api/auth/passkey?step=login', { json: await startAuthentication({ optionsJSON: options }) })
+      localStorage.setItem('kim-face', '1')
       welcome()
     } catch (e) {
-      if ((e as Error).name !== 'NotAllowedError') setSaid('Chưa nhận ra bạn. Dùng mật mã nhé.')
+      if ((e as Error).name !== 'NotAllowedError') setSaid('Mình chưa nhận ra bạn. Bạn thử cách khác bên dưới nhé.')
     }
   }
   return (
@@ -67,16 +70,18 @@ export function SignIn() {
       {gate.ready && (
         <div className="dock">
           <div className="dock-in">
-            {gate.passkey && <button type="button" className="btn btn-wide" onClick={face}><ScanFace />Mở bằng khuôn mặt hoặc vân tay</button>}
+            {hasFace && <button type="button" className="btn btn-wide" onClick={face}><ScanFace />Mở bằng khuôn mặt hoặc vân tay</button>}
             {gate.google && <GoogleButton label="Đăng nhập bằng Google" />}
+            {gate.google && !byCode ? <button type="button" className="link by-code-link" onClick={() => setByCode(true)}>Chủ nhà vào bằng mật mã</button> : (
             <form className="by-code" onSubmit={(e) => { e.preventDefault(); void enter() }}>
               <input type="text" name="username" autoComplete="username" value="kimkim" readOnly hidden />
               <div className="passcode">
-                <input type={shown ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Mật mã" placeholder="Mật mã" value={code} onChange={(e) => { setCode(e.target.value); setMood(e.target.value ? 'curious' : 'idle') }} />
+                <input type={shown ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus={byCode} aria-label="Mật mã" placeholder="Mật mã" value={code} onChange={(e) => { setCode(e.target.value); setMood(e.target.value ? 'curious' : 'idle') }} />
                 <button type="button" className="icon" aria-label={shown ? 'Che mật mã' : 'Xem mật mã'} aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</button>
                 <button className="go" aria-label="Mở cửa" disabled={!code || busy}><ArrowRight /></button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}

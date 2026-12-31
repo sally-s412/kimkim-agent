@@ -47,7 +47,7 @@ export function ChatPage({ id, home, temporary }: { id: string; home: boolean; t
 }
 
 function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; temporary: boolean }) {
-  const { ws, ai, go, toast, space, refreshAi } = useApp()
+  const { ws, ai, go, toast, space, refreshAi, me } = useApp()
   const { messages, status, error } = useChat<KimMessage>({ chat, throttle: 50 })
   const id = chat.id
   const slot = home && !temporary ? 'home:' + space : id
@@ -239,7 +239,7 @@ function Live({ chat, home, temporary }: { chat: KimChat; home: boolean; tempora
     kim.current?.react('touch')
     setFlash(taps.current.length >= 5 ? 'skeptical' : taps.current.length === 3 ? 'excited' : 'happy')
   }
-  const hello = greeting(ws)
+  const hello = greeting(ws, me.name)
   const connect = ai !== null && !ai.connected
   const event = empty && !temporary && dressed && !focused && !value ? moment(ws)?.pose : undefined
   const holding = files.length ? (files.some((f) => f.type === 'doc') ? 'read' : 'camera') : undefined

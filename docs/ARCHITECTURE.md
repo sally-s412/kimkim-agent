@@ -59,10 +59,19 @@ Gói Hobby cho khoảng 2.000 lần ghi/liệt kê Blob mỗi tháng, nên mỗi
 
 Email được chuyển sang ứng dụng thư của bạn, bạn là người bấm gửi. Kim không bao giờ nói "đã gửi".
 
+## Nhiều người dùng
+
+- `lib/server/who.ts`: mọi hàm đọc hay ghi dữ liệu riêng đều nhận một `Who`; thiếu thì không biên dịch được. `guard()` trả về `Who` của phiên.
+- Chủ nhà dùng thư mục gốc `kim-v4/` như trước. Người khác ở `kim-v4/u/<mã>/`, mã là băm của số tài khoản Google. Bên trong có `auth.json`, `ai.json`, `apps.json`, `personal/`, `work/`, `files/`.
+- `people.json` ở gốc giữ lời mời và danh sách người dùng. Chỉ chủ nhà đọc và sửa được, qua `/api/people`; nó không chứa nội dung của ai.
+- Phiên của thành viên được niêm phong bằng khoá khác với phiên chủ nhà, vì các bản triển khai cũ chỉ biết một người và không được phép hiểu nhầm.
+- Trình duyệt gửi kèm `x-kim-who`. Trang còn mở của người trước bị từ chối khi người khác đã đăng nhập, rồi bản sao trên máy được xoá.
+- Xoá tài khoản: đóng `auth.json` trước rồi xoá cả thư mục. Máy chủ khác đang chạy nhận ra trong tối đa một phút.
+
 ## Bảo mật
 
-- Đăng nhập Google (`app/api/auth/google`) đi qua Firebase (`lib/server/firebase.ts`): Firebase trao đổi mã và kiểm câu trả lời của Google; `state` và phiên Firebase nằm trong cookie đã niêm phong, dùng trong 10 phút. Chỉ tài khoản đã liên kết từ bên trong mới mở được phiên. Không giữ token nào.
-- Một chủ sở hữu. Mật mã đặt ở máy chủ, thêm passkey (Face ID/vân tay). Sai nhiều lần thì khoá tăng dần.
+- Đăng nhập Google (`app/api/auth/google`) đi qua Firebase (`lib/server/firebase.ts`): Firebase trao đổi mã và kiểm câu trả lời của Google; `state` và phiên Firebase nằm trong cookie đã niêm phong, dùng trong 10 phút. Chỉ tài khoản chủ nhà đã liên kết, hoặc email đã xác minh và đã được mời, mới mở được phiên. Không giữ token nào.
+- Chủ nhà vào bằng mật mã đặt ở máy chủ, Google đã liên kết, hoặc passkey (Face ID/vân tay). Người được mời vào bằng Google hoặc passkey của họ. Sai nhiều lần thì khoá tăng dần.
 - Phiên là cookie `__Host-`, HttpOnly, mã hoá; "Đăng xuất mọi thiết bị" vô hiệu mọi phiên.
 - Mọi API kiểm phiên và nguồn gốc yêu cầu. Khoá AI không bao giờ xuống trình duyệt.
 - CSP chỉ cho kết nối về chính ứng dụng. Ảnh từ xa trong câu trả lời đổi thành liên kết.

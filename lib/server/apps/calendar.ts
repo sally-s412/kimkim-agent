@@ -4,6 +4,7 @@ import ICAL from 'ical.js'
 import type { CalEvent, EventsOut } from '../../shared/apps'
 import { addDays, clock, day } from '../../shared/dates'
 import { AppError, call, connect, secretsOf } from './links'
+import type { Who } from '../who'
 
 /** Only the calendar services themselves, so a pasted address can never point at anything else. */
 export function calendarUrl(typed: string): URL | null {
@@ -31,6 +32,7 @@ async function read(url: string): Promise<string> {
   }
   const text = Buffer.concat(chunks).toString('utf8')
   if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new AppError('bad')
+  if (cache.size > 40) cache.clear()
   cache.set(url, { at: Date.now(), text })
   return text
 }
@@ -52,6 +54,8 @@ const zoneOf = (e: ICAL.Event, name: 'dtstart' | 'dtend') => String(e.component.
 /** Every event between two days in Vietnam, repeats worked out, moved and cancelled ones respected. */
 export function eventsIn(text: string, from: string, to: string, calendar?: string): CalEvent[] {
   const root = new ICAL.Component(ICAL.parse(text))
+  // Zones are shared by the whole library: one file's own idea of a zone must not move anyone else's events.
+  ICAL.TimezoneService.reset()
   for (const z of root.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(new ICAL.Timezone(z))
   const usual = String(root.getFirstPropertyValue('x-wr-timezone') ?? '') || HOME
   const start = Date.parse(from + 'T00:00:00+07:00'), stop = Date.parse(to + 'T23:59:59+07:00')
@@ -94,16 +98,16 @@ export function eventsIn(text: string, from: string, to: string, calendar?: stri
   return [...once.values()].sort((a, b) => (a.date + (a.time || '00')).localeCompare(b.date + (b.time || '00')))
 }
 
-export async function connectCalendar(typed: string) {
+export async function connectCalendar(who: Who, typed: string) {
   const u = calendarUrl(typed)
   if (!u) throw new AppError('bad')
   const text = await read(u.href)
   const name = text.match(/^X-WR-CALNAME:(.+)$/m)?.[1].trim().replace(/\\([,;\\])/g, '$1').slice(0, 60)
-  if ((await secretsOf('calendar')).length >= 6) throw new AppError('big')
-  await connect('calendar', createHash('sha256').update(u.href).digest('hex').slice(0, 16), name || 'Lịch của bạn', { url: u.href })
+  if ((await secretsOf(who, 'calendar')).length >= 6) throw new AppError('big')
+  await connect(who, 'calendar', createHash('sha256').update(u.href).digest('hex').slice(0, 16), name || 'Lịch của bạn', { url: u.href })
 }
-export async function events(from: string, to: string): Promise<EventsOut | null> {
-  const all = await secretsOf('calendar')
+export async function events(who: Who, from: string, to: string): Promise<EventsOut | null> {
+  const all = await secretsOf(who, 'calendar')
   if (!all.length) return null
   const unread: string[] = []
   const got = await Promise.all(all.map(async (c) => { try { return eventsIn(await read(c.url), from, to, all.length > 1 ? c.name : undefined) } catch { unread.push(c.name); return [] } }))

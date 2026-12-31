@@ -2,15 +2,15 @@ import { addDays, clashes, clock, day, minutesOf, partOfDay, rank, shortDate } f
 import type { Workspace } from '../shared/types'
 import { moment } from './moment'
 
-export const OWNER = 'San\u00a0San'
 export type Hint = { icon: 'plan' | 'mail' | 'chat' | 'doc'; text: string } & ({ say: string } | { go: string })
 
 /** Kim's opening line. It only ever mentions things that are really there. */
-export function greeting(ws: Workspace, now = Date.now()): { title: string; line: string } {
+export function greeting(ws: Workspace, called: string, now = Date.now()): { title: string; line: string } {
   const part = partOfDay(now)
   const today = day(0, now)
+  const name = called.replaceAll(' ', '\u00a0')
   const title =
-    part === 'morning' ? `Chào\u00a0buổi\u00a0sáng, ${OWNER}` : part === 'noon' ? `Chào ${OWNER}` : part === 'evening' ? `Tối rồi, ${OWNER}` : `Khuya rồi, ${OWNER}`
+    part === 'morning' ? `Chào\u00a0buổi\u00a0sáng, ${name}` : part === 'noon' ? `Chào ${name}` : part === 'evening' ? `Tối rồi, ${name}` : `Khuya rồi, ${name}`
   const open = ws.tasks.filter((t) => !t.done)
   const waiting = ws.approvals.filter((a) => a.state === 'waiting')
   const due = rank(open.filter((t) => t.date === today), today)
