@@ -34,9 +34,9 @@ Dùng chung project Firebase với KimPay được.
 3. Firebase, *Project settings > General*: chép **Web API Key**. Trên Vercel thêm biến `FIREBASE_API_KEY`, chỉ cho **Production**, rồi Redeploy.
 4. Vào KimKim bằng mật mã, mở **Cài đặt**, bấm **Liên kết tài khoản Google**.
 
-Mời người khác: **Cài đặt > Mọi người**, nhập email Google của họ, tối đa 10 người. Kho Blob miễn phí dùng chung cho cả nhà, nên chỉ mời người quen.
-
 Đừng giới hạn khoá này theo trang web (HTTP referrer), vì máy chủ là nơi dùng nó. App chỉ xin mã định danh, email và tên. Muốn tắt, xoá biến đó rồi Redeploy.
+
+Mời người khác: **Cài đặt > Mọi người**, nhập email Google của họ, tối đa 10 người. Kho Blob miễn phí dùng chung cho cả nhà, nên chỉ mời người quen.
 
 ## Kiểm thử
 
