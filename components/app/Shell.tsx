@@ -41,6 +41,14 @@ function Shell() {
   }, [])
   useEffect(() => {
     if (session !== 'in') return
+    const g = new URLSearchParams(location.search).get('google')
+    if (!g) return
+    history.replaceState(null, '', location.pathname)
+    if (g === 'linked') toast('Từ giờ bạn đăng nhập bằng Google được rồi')
+    else if (g !== 'ok') toast(g === 'cancel' ? 'Bạn đã dừng liên kết Google' : 'Chưa liên kết được Google, thử lại nhé', { tone: 'bad' })
+  }, [session, toast])
+  useEffect(() => {
+    if (session !== 'in') return
     const q = new URLSearchParams(location.search).get('ai')
     if (!q) return
     history.replaceState(null, '', '/')

@@ -25,6 +25,17 @@ Mở `http://localhost:3000`. Dữ liệu nằm trong thư mục `.data`.
 
 Bản xem trước đọc và ghi vào `kim-v4-preview/`, tách hẳn dữ liệu thật ở `kim-v4/`.
 
+## Bật đăng nhập bằng Google (không bắt buộc, miễn phí)
+
+Dùng chung project Firebase với KimPay được.
+
+1. [Firebase](https://console.firebase.google.com): *Authentication > Sign-in method*, bật **Google**. *Authentication > Settings > Authorized domains*, thêm `kimkim-agent.vercel.app`.
+2. [Google Cloud](https://console.cloud.google.com/apis/credentials), đúng project đó: mở **Web client (auto created by Google Service)**, ở *Authorized redirect URIs* thêm `https://kimkim-agent.vercel.app/api/auth/google`, không có gạch chéo cuối.
+3. Firebase, *Project settings > General*: chép **Web API Key**. Trên Vercel thêm biến `FIREBASE_API_KEY`, chỉ cho **Production**, rồi Redeploy.
+4. Vào KimKim bằng mật mã, mở **Cài đặt**, bấm **Liên kết tài khoản Google**.
+
+Đừng giới hạn khoá này theo trang web (HTTP referrer), vì máy chủ là nơi dùng nó. App chỉ xin mã định danh và email. Muốn tắt, xoá biến đó rồi Redeploy.
+
 ## Kiểm thử
 
 ```bash

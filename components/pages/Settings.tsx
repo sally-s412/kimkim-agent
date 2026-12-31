@@ -9,11 +9,13 @@ import type { ChatDoc } from '@/lib/shared/types'
 import { ConnectButton } from '../chat/ChatPage'
 import { KimPose } from '../kim/Kim'
 import { Sheet, Switch } from '../ui/bits'
+import { GoogleButton } from '../ui/GoogleButton'
 
 type Key = { id: string; name: string; at: number }
 export function Settings() {
   const { theme, setTheme, ws, act, ai, refreshAi, toast, space, signOut } = useApp()
   const [keys, setKeys] = useState<Key[] | null>(null)
+  const [google, setGoogle] = useState<{ ready: boolean; email: string | null } | null>(null)
   const [canKey, setCanKey] = useState(false)
   const [install, setInstall] = useState<'done' | 'ios' | 'other'>('done')
   const [sure, setSure] = useState<'ai' | 'out' | null>(null)
@@ -21,6 +23,7 @@ export function Settings() {
   useEffect(() => {
     void refreshAi(true)
     void api<Key[]>('/api/auth/passkey').then(setKeys, () => {})
+    void api<{ ready: boolean; email: string | null }>('/api/auth/google').then(setGoogle, () => {})
     setCanKey('PublicKeyCredential' in window)
     if (!matchMedia('(display-mode: standalone)').matches) setInstall(/iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'other')
   }, [refreshAi])
@@ -77,6 +80,8 @@ export function Settings() {
 
       <section>
         <h2>Đăng nhập</h2>
+        {google?.email && <div className="row"><span><b>Google</b><small>{google.email}</small></span><button className="link" onClick={async () => { try { await api('/api/auth/google', { method: 'DELETE' }); setGoogle({ ...google, email: null }); toast('Đã gỡ Google. Bạn vẫn vào được bằng mật mã.') } catch { toast('Chưa gỡ được, thử lại nhé', { tone: 'bad' }) } }}>Gỡ</button></div>}
+        {google?.ready && !google.email && <div className="link-google"><p className="note">Liên kết một lần, sau đó bạn vào KimKim bằng Google mà không cần gõ mật mã. Chỉ đúng tài khoản này mở được.</p><GoogleButton link label="Liên kết tài khoản Google" /></div>}
         {keys?.map((k) => <div className="row" key={k.id}><span><b>{k.name}</b><small>Thêm {shortDate(day(0, k.at))}</small></span><button className="link" onClick={async () => { await api('/api/auth/passkey?id=' + encodeURIComponent(k.id), { method: 'DELETE' }); setKeys(keys.filter((x) => x.id !== k.id)) }}>Gỡ</button></div>)}
         {canKey && <button className="row" onClick={addKey}><span><b>Mở bằng khuôn mặt hoặc vân tay</b><small>Thêm thiết bị này để khỏi gõ mật mã</small></span></button>}
         <button className="row" onClick={() => void signOut()}><b>Đăng xuất</b></button>

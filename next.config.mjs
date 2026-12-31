@@ -8,7 +8,7 @@ const csp = [
   "font-src 'self'",
   "connect-src 'self'" + (dev ? ' ws:' : ''),
   "worker-src 'self' blob:",
-  "form-action 'self' https://openrouter.ai" + (process.env.VERCEL ? '' : ' http://127.0.0.1:*'),
+  "form-action 'self' https://openrouter.ai https://accounts.google.com" + (process.env.VERCEL ? '' : ' http://127.0.0.1:*'),
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "object-src 'none'",

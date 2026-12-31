@@ -12,7 +12,7 @@ export type Passkey = {
   name: string
   at: number
 }
-export type AuthDoc = { epoch: number; passkeys: Passkey[]; lock?: { until: number; level: number } }
+export type AuthDoc = { epoch: number; passkeys: Passkey[]; /** The one Google account that may open the door. */ google?: { sub: string; email: string; at: number }; lock?: { until: number; level: number } }
 
 const SESSION = '__Host-kim'
 const DAYS = 180

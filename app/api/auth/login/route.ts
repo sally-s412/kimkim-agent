@@ -1,3 +1,4 @@
+import { googleReady } from '@/lib/server/firebase'
 import { hasBlob } from '@/lib/server/store'
 import { hasSecret } from '@/lib/server/vault'
 import { authDoc, checkPasscode, json, passcodeReady, sameOrigin, signedIn, startSession } from '@/lib/server/auth'
@@ -12,7 +13,7 @@ export async function GET() {
   if (need) return json({ signedIn: false, ready: false, passkey: false, need, place })
   try {
     const { doc } = await authDoc()
-    return json({ signedIn: await signedIn(), ready: true, passkey: doc.passkeys.length > 0 })
+    return json({ signedIn: await signedIn(), ready: true, passkey: doc.passkeys.length > 0, google: googleReady() && !!doc.google })
   } catch (e) {
     console.error('Storage is connected but cannot be read', e)
     return json({ signedIn: false, ready: false, passkey: false, need: 'storage-error', place })

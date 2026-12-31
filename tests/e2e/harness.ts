@@ -20,10 +20,12 @@ export async function start(port: number, seed: Record<string, unknown> = {}) {
   const base = `http://localhost:${port}`
   // KIM_APPS_URL points at the other apps' real server code, when that is running, instead of the stand-in.
   const apps = process.env.KIM_APPS_URL ?? `http://127.0.0.1:${port + 2}`
+  const google = `http://127.0.0.1:${port + 3}`
   const kids: ChildProcess[] = [
     spawn('node', ['tests/e2e/fake-ai.mjs'], { env: { ...process.env, PORT: String(port + 1) }, stdio: 'ignore' }),
     spawn('node', ['tests/e2e/fake-apps.mjs'], { env: { ...process.env, PORT: String(port + 2) }, stdio: 'ignore' }),
-    spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: { ...process.env, KIM_TEST_AI_URL: ai, KIM_TEST_APPS_URL: apps, KIM_DATA_DIR: dir, KIM_PASSCODE: PASS, KIM_SECRET: 'x'.repeat(40) }, stdio: 'ignore' }),
+    spawn('node', ['tests/e2e/fake-firebase.mjs'], { env: { ...process.env, PORT: String(port + 3) }, stdio: 'ignore' }),
+    spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { env: { ...process.env, KIM_TEST_AI_URL: ai, KIM_TEST_APPS_URL: apps, KIM_TEST_FIREBASE_URL: google, FIREBASE_API_KEY: 'khoa-thu', KIM_DATA_DIR: dir, KIM_PASSCODE: PASS, KIM_SECRET: 'x'.repeat(40) }, stdio: 'ignore' }),
   ]
   for (let i = 0; i < 100; i++) {
     if (await fetch(base + '/api/auth/login').then((r) => r.ok, () => false)) break
@@ -59,7 +61,7 @@ export async function start(port: number, seed: Record<string, unknown> = {}) {
     return fetch(`${base}/api/connect?code=abc&state=${state}`, { headers: { cookie }, redirect: 'manual' })
   }
   const seen = async () => (await fetch(ai + '/test/seen')).json() as Promise<{ auth: string; body: Record<string, any> }[]>
-  return { base, ai, apps, dir, page, call, connect, seen, login, stop: async () => { await browser.close(); kids.forEach((k) => k.kill()); await new Promise((r) => setTimeout(r, 300)); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }) } }
+  return { base, ai, apps, google, dir, page, call, connect, seen, login, stop: async () => { await browser.close(); kids.forEach((k) => k.kill()); await new Promise((r) => setTimeout(r, 300)); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }) } }
 }
 export type App = Awaited<ReturnType<typeof start>>
 export async function say(p: Page, text: string) {

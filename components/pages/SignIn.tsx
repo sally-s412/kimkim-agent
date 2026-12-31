@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, useApp } from '@/lib/client/app'
 import { OWNER } from '@/lib/client/greeting'
 import { clock, partOfDay } from '@/lib/shared/dates'
+import { GoogleButton } from '../ui/GoogleButton'
 import { Kim, type KimHandle, type Mood } from '../kim/Kim'
 
 const NEED: Record<string, string> = {
@@ -13,6 +14,12 @@ const NEED: Record<string, string> = {
   secret: 'Bản này chưa nhận được KIM_SECRET. Trên Vercel, thêm biến đó cho {place} rồi triển khai lại.',
   storage: 'Kho dữ liệu chưa nối với {place}. Trên Vercel, mở Storage, chọn Blob và bật {place} rồi triển khai lại.',
   'storage-error': 'Kho dữ liệu đã nối nhưng chưa đọc được. Thử tải lại trang sau ít phút.',
+}
+
+const GOOGLE: Record<string, string> = {
+  other: 'Tài khoản Google này chưa được liên kết với KimKim. Bạn chọn đúng tài khoản, hoặc dùng mật mã nhé.',
+  cancel: 'Bạn đã dừng đăng nhập Google. Lúc nào cần thì thử lại nhé.',
+  retry: 'Đăng nhập Google chưa xong. Bạn thử lại, hoặc dùng mật mã nhé.',
 }
 
 export function SignIn() {
@@ -25,6 +32,12 @@ export function SignIn() {
   const [part, setPart] = useState('morning')
   const kim = useRef<KimHandle>(null)
   useEffect(() => setPart(partOfDay()), [])
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get('google')
+    if (!q) return
+    history.replaceState(null, '', '/')
+    if (GOOGLE[q]) { setSaid(GOOGLE[q]); setMood('skeptical') }
+  }, [])
   const welcome = () => { setMood('success'); setTimeout(signIn, 420) }
   const enter = async () => {
     if (!code || busy) return
@@ -53,17 +66,20 @@ export function SignIn() {
       </div>
       <button className="stage-kim" onClick={() => kim.current?.react()} aria-label="Chạm vào Kim"><Kim ref={kim} mood={mood} follow /></button>
       {gate.ready && (
-        <form className="dock" onSubmit={(e) => { e.preventDefault(); void enter() }}>
+        <div className="dock">
           <div className="dock-in">
             {gate.passkey && <button type="button" className="btn btn-wide" onClick={face}><ScanFace />Mở bằng khuôn mặt hoặc vân tay</button>}
-            <input type="text" name="username" autoComplete="username" value="kimkim" readOnly hidden />
-            <div className="passcode">
-              <input type={shown ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Mật mã" placeholder="Mật mã" value={code} onChange={(e) => { setCode(e.target.value); setMood(e.target.value ? 'curious' : 'idle') }} />
-              <button type="button" className="icon" aria-label={shown ? 'Che mật mã' : 'Xem mật mã'} aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</button>
-              <button className="go" aria-label="Mở cửa" disabled={!code || busy}><ArrowRight /></button>
-            </div>
+            {gate.google && <GoogleButton label="Đăng nhập bằng Google" />}
+            <form className="by-code" onSubmit={(e) => { e.preventDefault(); void enter() }}>
+              <input type="text" name="username" autoComplete="username" value="kimkim" readOnly hidden />
+              <div className="passcode">
+                <input type={shown ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Mật mã" placeholder="Mật mã" value={code} onChange={(e) => { setCode(e.target.value); setMood(e.target.value ? 'curious' : 'idle') }} />
+                <button type="button" className="icon" aria-label={shown ? 'Che mật mã' : 'Xem mật mã'} aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</button>
+                <button className="go" aria-label="Mở cửa" disabled={!code || busy}><ArrowRight /></button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
     </main>
   )

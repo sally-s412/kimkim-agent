@@ -1,5 +1,10 @@
 # Thay đổi
 
+## 4.3.0 (31/12/2026)
+
+- **Đăng nhập bằng Google**, qua Firebase như KimPay. Liên kết một lần trong Cài đặt, sau đó mở KimKim bằng đúng tài khoản đó. Tài khoản khác bị từ chối. Mật mã và khuôn mặt, vân tay vẫn dùng được.
+- Nút Google chỉ hiện khi đã thêm `FIREBASE_API_KEY` trên Vercel, cách làm ở README.
+
 ## 4.2.0 (31/12/2026)
 
 **Kết nối các ứng dụng khác**, ở mục Ứng dụng trên thanh bên. Kim chỉ đọc, không sửa gì bên đó.

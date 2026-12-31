@@ -61,6 +61,7 @@ Email được chuyển sang ứng dụng thư của bạn, bạn là người b
 
 ## Bảo mật
 
+- Đăng nhập Google (`app/api/auth/google`) đi qua Firebase (`lib/server/firebase.ts`): Firebase trao đổi mã và kiểm câu trả lời của Google; `state` và phiên Firebase nằm trong cookie đã niêm phong, dùng trong 10 phút. Chỉ tài khoản đã liên kết từ bên trong mới mở được phiên. Không giữ token nào.
 - Một chủ sở hữu. Mật mã đặt ở máy chủ, thêm passkey (Face ID/vân tay). Sai nhiều lần thì khoá tăng dần.
 - Phiên là cookie `__Host-`, HttpOnly, mã hoá; "Đăng xuất mọi thiết bị" vô hiệu mọi phiên.
 - Mọi API kiểm phiên và nguồn gốc yêu cầu. Khoá AI không bao giờ xuống trình duyệt.

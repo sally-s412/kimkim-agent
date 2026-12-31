@@ -30,7 +30,7 @@ it('names the setting that is missing instead of blaming the passcode', async ()
   await p.waitForSelector('text=thêm biến đó cho Preview')
 })
 it('gives nothing to a visitor who is not signed in', async () => {
-  const doors: [string, string][] = [['GET', '/api/workspace'], ['POST', '/api/workspace'], ['POST', '/api/chat'], ['GET', '/api/chats/x'], ['PUT', '/api/chats/x'], ['DELETE', '/api/chats/x'], ['GET', '/api/connect'], ['POST', '/api/connect'], ['PATCH', '/api/connect'], ['DELETE', '/api/connect'], ['POST', '/api/files'], ['GET', '/api/files/x'], ['GET', '/api/auth/passkey'], ['DELETE', '/api/auth/passkey?id=x'], ['POST', '/api/auth/logout'], ['GET', '/api/apps'], ['GET', '/api/apps?glance'], ['POST', '/api/apps'], ['DELETE', '/api/apps?app=kimpay']]
+  const doors: [string, string][] = [['GET', '/api/workspace'], ['POST', '/api/workspace'], ['POST', '/api/chat'], ['GET', '/api/chats/x'], ['PUT', '/api/chats/x'], ['DELETE', '/api/chats/x'], ['GET', '/api/connect'], ['POST', '/api/connect'], ['PATCH', '/api/connect'], ['DELETE', '/api/connect'], ['POST', '/api/files'], ['GET', '/api/files/x'], ['GET', '/api/auth/passkey'], ['DELETE', '/api/auth/passkey?id=x'], ['POST', '/api/auth/logout'], ['GET', '/api/auth/google'], ['DELETE', '/api/auth/google'], ['POST', '/api/auth/google?link'], ['GET', '/api/apps'], ['GET', '/api/apps?glance'], ['POST', '/api/apps'], ['DELETE', '/api/apps?app=kimpay']]
   for (const [method, url] of doors) expect([url, method, (await fetch(app.base + url, { method, headers: { origin: app.base } })).status]).toEqual([url, method, 401])
 })
 it('refuses writes that come from another site', async () => {
